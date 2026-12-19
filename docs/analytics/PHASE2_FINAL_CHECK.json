@@ -1,0 +1,209 @@
+{
+  "checkedAtUtc": "2026-11-21T23:08:12.992651+00:00",
+  "checks": [
+    {
+      "kind": "store",
+      "report": "vendor-performance",
+      "status": 200,
+      "ms": 281
+    },
+    {
+      "kind": "store",
+      "report": "vendor-traffic",
+      "status": 200,
+      "ms": 344
+    },
+    {
+      "kind": "store",
+      "report": "vendor-attribution",
+      "status": 200,
+      "ms": 219
+    },
+    {
+      "kind": "clinic",
+      "report": "vendor-performance",
+      "status": 200,
+      "ms": 985
+    },
+    {
+      "kind": "clinic",
+      "report": "vendor-traffic",
+      "status": 200,
+      "ms": 234
+    },
+    {
+      "kind": "clinic",
+      "report": "vendor-attribution",
+      "status": 200,
+      "ms": 125
+    },
+    {
+      "kind": "groomer",
+      "report": "vendor-performance",
+      "status": 200,
+      "ms": 93
+    },
+    {
+      "kind": "groomer",
+      "report": "vendor-traffic",
+      "status": 200,
+      "ms": 375
+    },
+    {
+      "kind": "groomer",
+      "report": "vendor-attribution",
+      "status": 200,
+      "ms": 235
+    },
+    {
+      "kind": "coach",
+      "report": "vendor-performance",
+      "status": 200,
+      "ms": 203
+    },
+    {
+      "kind": "coach",
+      "report": "vendor-traffic",
+      "status": 200,
+      "ms": 313
+    },
+    {
+      "kind": "coach",
+      "report": "vendor-attribution",
+      "status": 200,
+      "ms": 109
+    },
+    {
+      "kind": "school",
+      "report": "vendor-performance",
+      "status": 200,
+      "ms": 140
+    },
+    {
+      "kind": "school",
+      "report": "vendor-traffic",
+      "status": 200,
+      "ms": 391
+    },
+    {
+      "kind": "school",
+      "report": "vendor-attribution",
+      "status": 200,
+      "ms": 1453
+    },
+    {
+      "kind": "pansion",
+      "report": "vendor-performance",
+      "status": 200,
+      "ms": 422
+    },
+    {
+      "kind": "pansion",
+      "report": "vendor-traffic",
+      "status": 200,
+      "ms": 594
+    },
+    {
+      "kind": "pansion",
+      "report": "vendor-attribution",
+      "status": 200,
+      "ms": 734
+    },
+    {
+      "report": "funnel",
+      "days": 7,
+      "status": 200,
+      "localStatus": 200,
+      "ms": 344,
+      "metrics": {
+        "windowMinutes": 60,
+        "startedSessions": 20,
+        "completedSessions": 3
+      }
+    },
+    {
+      "report": "paths",
+      "days": 7,
+      "status": 200,
+      "localStatus": 200,
+      "ms": 266,
+      "metrics": {
+        "sessions": 505
+      }
+    },
+    {
+      "report": "retention",
+      "days": 7,
+      "status": 200,
+      "localStatus": 200,
+      "ms": 375,
+      "metrics": {}
+    },
+    {
+      "report": "audience",
+      "days": 7,
+      "status": 200,
+      "localStatus": 200,
+      "ms": 266,
+      "metrics": {
+        "match": "all",
+        "minimum": 1,
+        "visitors": 3,
+        "allVisitors": 378
+      }
+    },
+    {
+      "report": "funnel",
+      "days": 30,
+      "status": 200,
+      "localStatus": 200,
+      "ms": 172,
+      "metrics": {
+        "windowMinutes": 60,
+        "startedSessions": 20,
+        "completedSessions": 3
+      }
+    },
+    {
+      "report": "paths",
+      "days": 30,
+      "status": 200,
+      "localStatus": 200,
+      "ms": 312,
+      "metrics": {
+        "sessions": 505
+      }
+    },
+    {
+      "report": "retention",
+      "days": 30,
+      "status": 200,
+      "localStatus": 200,
+      "ms": 125,
+      "metrics": {}
+    },
+    {
+      "report": "audience",
+      "days": 30,
+      "status": 200,
+      "localStatus": 200,
+      "ms": 156,
+      "metrics": {
+        "match": "all",
+        "minimum": 1,
+        "visitors": 3,
+        "allVisitors": 378
+      }
+    },
+    {
+      "report": "ineligible-vendor",
+      "layer": "API",
+      "status": 403
+    },
+    {
+      "report": "ineligible-vendor",
+      "layer": "BFF",
+      "status": 403
+    }
+  ]
+}

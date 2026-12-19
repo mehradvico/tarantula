@@ -95,7 +95,7 @@
             </button>
             <p v-if="result.groups.length > chartGroups.length">۲۵ گروه در نمودار نمایش داده شده‌اند. جدول شامل همهٔ گروه‌هاست.</p>
           </div>
-          <ReportChart v-else-if="active.group && (active.view === 'line' || active.view === 'pie') && chartGroups.length"
+          <TeamReportChart v-else-if="active.group && (active.view === 'line' || active.view === 'pie') && chartGroups.length"
             :groups="active.view === 'line' && active.group === 'day' ? orderedGroups : chartGroups" :label="metricField.label" :view="active.view" />
           <AnalysisTable v-else :key="`${active.source}-${active.group}`" :rows="tableRows" :fields="tableFields" drill @detail="openDetail" />
         </template>
@@ -299,7 +299,7 @@ async function saveForTeam() {
   if (example.value || saving.value || !questionName.value) return
   saving.value = true
   try {
-    const report = await $fetch<SavedReport>('/api/reports', { method: 'POST', body: {
+    const report = await $fetch<SavedReport>('/api/team-reports', { method: 'POST', body: {
       action: 'save', id: teamReport.value?.id, revision: teamReport.value?.revision ?? 0,
       name: questionName.value, analysis: active.value, pinned: pinned.value,
     } })
@@ -324,7 +324,7 @@ async function loadSelection() {
     request++
     pending?.abort()
     try {
-      const reports = await $fetch<SavedReport[]>('/api/reports')
+      const reports = await $fetch<SavedReport[]>('/api/team-reports')
       if (current !== selection) return
       const report = reports.find(item => item.id === route.query.report)
       if (report) {

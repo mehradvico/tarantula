@@ -1,0 +1,154 @@
+{
+  "checkedAtUtc": "2026-11-21T22:51:11.675261+00:00",
+  "checks": [
+    {
+      "report": "eligible-vendors",
+      "kind": "store",
+      "status": 200,
+      "count": 9,
+      "invalid": 0,
+      "ms": 781
+    },
+    {
+      "report": "eligible-vendors",
+      "kind": "clinic",
+      "status": 200,
+      "count": 4,
+      "invalid": 0,
+      "ms": 219
+    },
+    {
+      "report": "eligible-vendors",
+      "kind": "groomer",
+      "status": 200,
+      "count": 8,
+      "invalid": 0,
+      "ms": 297
+    },
+    {
+      "report": "eligible-vendors",
+      "kind": "coach",
+      "status": 200,
+      "count": 3,
+      "invalid": 0,
+      "ms": 234
+    },
+    {
+      "report": "eligible-vendors",
+      "kind": "school",
+      "status": 200,
+      "count": 7,
+      "invalid": 0,
+      "ms": 282
+    },
+    {
+      "report": "eligible-vendors",
+      "kind": "pansion",
+      "status": 200,
+      "count": 3,
+      "invalid": 0,
+      "ms": 156
+    },
+    {
+      "report": "performance",
+      "status": 200,
+      "ms": 484,
+      "eligibilityFiltered": true,
+      "businessAvailable": true,
+      "products": 3,
+      "cartAdds": 6,
+      "confirmedOrders": 3
+    },
+    {
+      "report": "traffic",
+      "status": 200,
+      "ms": 422
+    },
+    {
+      "report": "attribution",
+      "status": 200,
+      "ms": 328,
+      "products": 2,
+      "links": 0
+    },
+    {
+      "report": "ineligible",
+      "status": 403,
+      "ms": 360
+    },
+    {
+      "report": "funnel",
+      "status": 200,
+      "ms": 343
+    },
+    {
+      "report": "paths",
+      "status": 200,
+      "ms": 438
+    },
+    {
+      "report": "retention",
+      "status": 200,
+      "ms": 375
+    },
+    {
+      "report": "audience",
+      "status": 200,
+      "ms": 297
+    }
+  ],
+  "runtimeActivation": {
+    "checkedAtUtc": "2026-11-21T23:00:42.517791+00:00",
+    "pastilApiAttributionEnabled": true,
+    "imageUnchanged": true,
+    "liveHealthStatus": 200,
+    "databaseReadinessStatus": 200,
+    "productionBuildPerformed": false
+  },
+  "pendingAcceptance": [
+    "Reconcile first genuine post-activation linked purchase"
+  ],
+  "latestPublicationCheck": {
+    "checkedAtUtc": "2026-11-21T23:38:27.109462+00:00",
+    "checks": [
+      {
+        "route": "login",
+        "chunk": "https://t.pastil.pet/_nuxt/BDAKmKtG.js",
+        "current": true
+      },
+      {
+        "route": "analytics/ecommerce",
+        "chunk": "https://t.pastil.pet/_nuxt/DFF0r_i3.js",
+        "current": true
+      },
+      {
+        "api": "vendor-performance",
+        "status": 200,
+        "eligibilityFiltered": true,
+        "businessAvailable": true
+      },
+      {
+        "api": "vendor-attribution",
+        "status": 200,
+        "verifiedAvailable": true,
+        "linkedPurchases": 0
+      },
+      {
+        "api": "vendor-traffic",
+        "status": 200
+      },
+      {
+        "anonymous": "/api/analytics/vendor-attribution",
+        "status": 401
+      },
+      {
+        "anonymous": "/api/audiences",
+        "status": 401
+      },
+      {
+        "anonymous": "/api/vendor-links",
+        "status": 401
+      }
+    ]
+  }
+}

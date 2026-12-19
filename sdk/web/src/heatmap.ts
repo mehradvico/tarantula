@@ -65,9 +65,12 @@ export function newScrollMilestones(
   documentHeight: number,
   reached: Set<number>,
 ): number[] {
-  if (documentHeight <= 0) return [];
-  const percent = Math.min(100, Math.round(((scrollTop + viewportHeight) / documentHeight) * 100));
-  const fresh = SCROLL_MILESTONES.filter((m) => percent >= m && !reached.has(m));
+  if (documentHeight <= 0 || viewportHeight <= 0) return [];
+  const visibleBottom = Math.max(0, scrollTop) + viewportHeight;
+  // Scroll offsets can be fractional while the DOM reports an integer document height.
+  const fresh = SCROLL_MILESTONES.filter((m) => !reached.has(m) && (
+    m === 100 ? visibleBottom >= documentHeight - 1 : visibleBottom >= documentHeight * m / 100
+  ));
   fresh.forEach((m) => reached.add(m));
   return fresh;
 }

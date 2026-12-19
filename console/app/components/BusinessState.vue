@@ -1,14 +1,14 @@
 <template>
-  <div v-if="state === 'loading'" class="note" role="status"><Loader2 :size="22" class="spin" /><span>در حال خواندن داده‌ی کسب‌وکار…</span></div>
+  <div v-if="state === 'loading'" class="note" role="status"><Loader2 :size="22" class="spin" /><span>{{ $t("در حال خواندن داده‌ی کسب‌وکار…") }}</span></div>
   <div v-else-if="state !== 'ready'" class="note" :class="state === 'not_connected' ? 'warn' : 'bad'" role="alert">
     <TriangleAlert :size="24" />
     <div>
-      <strong>{{ messages[state][0] }}</strong>
-      <p>{{ messages[state][1] }}</p>
+      <strong>{{ $t(messages[state][0]) }}</strong>
+      <p>{{ $t(messages[state][1]) }}</p>
       <div class="state-actions">
-        <button type="button" class="retry" @click="emit('retry')">تلاش دوباره</button>
+        <button type="button" class="retry" @click="emit('retry')">{{ $t("تلاش دوباره") }}</button>
         <NuxtLink v-if="sample" :to="{ path: route.path, query: { ...route.query, example: '1' } }">دیدن دادهٔ نمونه</NuxtLink>
-        <NuxtLink v-if="route.path !== '/bi'" to="/bi?view=health">بررسی اتصال</NuxtLink>
+        <NuxtLink v-if="route.path !== '/connections'" to="/connections?view=health">بررسی اتصال</NuxtLink>
       </div>
     </div>
   </div>

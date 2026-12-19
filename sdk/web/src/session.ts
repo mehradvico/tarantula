@@ -27,6 +27,12 @@ export class SessionManager {
     return id;
   }
 
+  /** Observe a live session without recording activity or creating/extending it. */
+  peek(): string | undefined {
+    const current = this.read();
+    return current && this.now() - current.last <= this.timeoutMs ? current.id : undefined;
+  }
+
   clear(): void {
     this.store.remove(KEY);
   }

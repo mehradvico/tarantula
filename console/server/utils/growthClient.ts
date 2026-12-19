@@ -1,0 +1,6 @@
+import {timingSafeEqual} from 'node:crypto'
+import type {H3Event} from 'h3'
+import {assertClientOrigin} from './publicConfig.ts'
+import {tooMany,clientIp} from './rateLimit.ts'
+export function growthCors(event:H3Event){setHeader(event,'Cache-Control','no-store');setHeader(event,'Vary','Origin, X-Tarantula-Key');const origin=getHeader(event,'origin');assertClientOrigin(event,origin);if(origin)setHeader(event,'Access-Control-Allow-Origin',origin);setHeader(event,'Access-Control-Allow-Methods','GET, POST, OPTIONS');setHeader(event,'Access-Control-Allow-Headers','Content-Type, X-Tarantula-Key')}
+export function assertGrowthClient(event:H3Event,limit=60){growthCors(event);if(tooMany('growth-client:'+clientIp(event),limit,60000))throw createError({statusCode:429,statusMessage:'growth_rate_limited'});const actual=getHeader(event,'x-tarantula-key')??getQuery(event).k,expected=String((useRuntimeConfig(event).public as {writeKey?:string}).writeKey??'');if(typeof actual!=='string'||!expected||actual.length>200||Buffer.byteLength(actual)!==Buffer.byteLength(expected)||!timingSafeEqual(Buffer.from(actual),Buffer.from(expected)))throw createError({statusCode:401,statusMessage:'unknown_write_key'})}

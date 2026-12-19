@@ -1,0 +1,27 @@
+# Session explorer and behavioral pilot source changes
+
+Owner-only console surfaces: `/analytics/sessions`, `/analytics/friction`, `/analytics/behavior-segment`.
+
+`GET /api/analytics/interactions?kind=sessions|friction|segment&days=7|30` proxies to the private project read-key API. Existing map remains available. Responses are no-store, errors and counts come from the real event source. No sample values or offline fake counts.
+
+Sessions: exact `source`, `campaign`, and `stage` (view_item/add_to_cart/begin_checkout/purchase/view_vendor/booking_start/booking_slot_selected/booking_payment_started/booking_paid event presence) filters apply after whole-session aggregation. Attribution uses first page/campaign within the received-at window. An event-presence filter is not a completed ordered funnel. List response includes exact `total`, `snapshot` received-at cutoff, `nextCursor`, `sessions`. Event detail with `session` returns `events`, each with event UUID; pagination is timestamp+UUID. Session pagination is descending lastAt+ascending ID. `limit` 1..100 with one lookahead row; no hidden total-record cap. Cursors expire after one day and use a fixed received-at cutoff, not a database transaction snapshot; TTL retention can still remove rows. Refresh to start a new snapshot.
+
+Friction: `rows` contains page/device/errors/rageClicks/affected sessions and `nextCursor`; pagination is by page/device. Historical diagnostic events deliberately omit URL/UA; retain unknown instead of assigning an invented page or device. New diagnostics can carry a whitelisted route template and coarse device. No query strings, raw errors, stacks, user identifiers or referrers leave the report.
+
+Behavioral count: `visitors` and `eligibleVisitors` count anonymous identities with view_item and zero add_to_cart anywhere in the selected window. `totalSessions` and `eligibleSessions` count the equivalent anonymous-identity/session pairs. Consent 2/3 only. Counts are aggregates, not exported delivery lists or cross-device people.
+
+The optional message audience `viewed_item_without_cart` is a real SDK eligibility gate evaluated before rollout. It observes accepted events under analytics/full consent, stores constant-size current-session viewed/cart flags in the scoped existing key-value store, resets on subject/session changes and clears on reset/consent withdrawal. add_to_cart removes eligibility and closes an active targeted message. History before SDK initialization, storage deletion or other-device sessions is not reconstructed. Server historical counts and the local delivery gate can differ; both scopes are shown explicitly.
+
+Behavioral snapshots publish schemaVersion 2. Updated SDK accepts schema 1/2; original SDK accepts only schema 1 and therefore fails closed rather than dropping an unknown audience condition. Ordinary snapshots remain schema 1. Deploy the SDK and console changes together before reviewing a pilot.
+
+The segment screen downloads a reviewable disabled JSON draft with rollout 0, current-session behavioral gate, view_item trigger, add_to_cart goal, one lifetime/per-session impression and 24-hour attribution window. Downloading does not save, publish, or overwrite existing messages. Review real counts, a real internal/service test cohort and actual appVersion targeting before explicitly enabling a small rollout through the existing growth message editor. No live message, push, A/B test or publication has been created by this change.
+
+Source-only delivery: no build, compiler, automated test, deploy, or live campaign operation was run, per project/user instruction. Visual runtime verification and actual cohort numbers remain for the user's runtime.
+
+Booking filters use the marketing funnel aliases: view_vendor includes view_service/service_view/vendor_view; booking_start includes booking_started/begin_booking; booking_slot_selected includes select_slot/select_booking_time; booking_payment_started includes begin_booking_payment. Product view_item includes product_view and begin_checkout includes checkout_started. API, BFF and selector accept the same nine canonical stage names; normalization happens inside source aggregation. The product message audience remains product-only.
+
+The direct interaction API emits Cache-Control: no-store. The console proxy captures the owner scope, verifies it again after queued-work acquisition, after fetch and on error, and preserves access-denied status. It checks request/response destruction before fetching and aborts its controller in finally.
+
+Friction normalizes rage-click URLs to the same allowlisted public route shapes as MarketingDimensions.Page before grouping, so numeric IDs merge and private support/pet/trip paths become unknown. Raw paths never leave the friction reader.
+
+The segment screen can explicitly save the disabled pilot into the existing console draft: it reads the current state, preserves every existing draft message, refuses to replace an existing product_help_pilot key, and uses save-only optimistic concurrency with expectedVersion. A 409 asks for an explicit retry. No publish is called; the existing published snapshot is unchanged. The same builder powers JSON download and save. In-flight reads/saves abort on unmount. Report responses validate required snapshot, counts, arrays and continuation fields before display; an old/incompatible API is unavailable rather than a fabricated zero count.

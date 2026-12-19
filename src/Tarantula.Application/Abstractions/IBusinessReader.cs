@@ -39,8 +39,17 @@ public sealed record DailyCount(DateOnly Day, int Count);
 
 public sealed record SourceCount(int Source, string Name, int Users);
 
+public sealed record RegistrationOtherResponsePage(IReadOnlyList<string> Responses, string? NextBefore);
+
+/// <summary>Verbatim registration answers for the restricted Pastil management report.</summary>
+public interface IRegistrationOtherResponseReader
+{
+    bool IsConnected { get; }
+    Task<RegistrationOtherResponsePage> ReadOtherResponsesAsync(long? before, CancellationToken cancellationToken);
+}
+
 /// <summary>A buyer. Only the id is shown: the business database exposes no name or phone number.</summary>
-public sealed record TopSpender(long UserId, int Purchases, long Spent);
+public sealed record TopSpender(long UserId, string Name, int Purchases, long Spent);
 
 public sealed record UsersReport(
     int Total,

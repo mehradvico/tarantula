@@ -7,8 +7,7 @@ using Tarantula.Ingest.Api.Contracts;
 namespace Tarantula.Ingest.Api.Endpoints;
 
 /// <summary>
-/// What the product's business data says (Users, Vendors, sales). Read-only and aggregate: the database behind it
-/// exposes no personal data. Protected by the same secret read key as the live endpoints.
+/// Read-only business reports. Free-text registration answers require the Pastil project's secret read key.
 /// </summary>
 internal static class BusinessEndpoints
 {
@@ -17,6 +16,7 @@ internal static class BusinessEndpoints
         app.MapGet("/v1/business/overview", OverviewAsync).RequireCors(Program.ReadCorsPolicy).RequireRateLimiting(Program.ReadRateLimitPolicy);
         app.MapGet("/v1/business/sales", SalesAsync).RequireCors(Program.ReadCorsPolicy).RequireRateLimiting(Program.ReadRateLimitPolicy);
         app.MapGet("/v1/business/users", UsersAsync).RequireCors(Program.ReadCorsPolicy).RequireRateLimiting(Program.ReadRateLimitPolicy);
+        app.MapGet("/v1/business/registration-other-responses", OtherResponsesAsync).RequireCors(Program.ReadCorsPolicy).RequireRateLimiting(Program.ReadRateLimitPolicy);
         app.MapGet("/v1/business/vendors", VendorsAsync).RequireCors(Program.ReadCorsPolicy).RequireRateLimiting(Program.ReadRateLimitPolicy);
         app.MapGet("/v1/business/status", StatusAsync).RequireCors(Program.ReadCorsPolicy).RequireRateLimiting(Program.ReadRateLimitPolicy);
         app.MapGet("/v1/business/sql", SqlAsync).RequireCors(Program.ReadCorsPolicy).RequireRateLimiting(Program.ReadRateLimitPolicy);
@@ -48,6 +48,30 @@ internal static class BusinessEndpoints
             return Task.FromResult(Failure(StatusCodes.Status400BadRequest, "invalid_sql_preset", "Choose a prepared SQL report."));
 
         return RunAsync(http, key => new RunBusinessSqlQuery(key, preset.Value, days), handler, r => r, ct);
+    }
+
+    private static async Task<IResult> OtherResponsesAsync(HttpContext http, long? before, IProjectRegistry projects,
+        IRegistrationOtherResponseReader reader, CancellationToken ct)
+    {
+        http.Response.Headers.CacheControl = "no-store";
+        var key = http.Request.Headers[LiveEndpoints.ReadKeyHeader].FirstOrDefault();
+        if (string.IsNullOrWhiteSpace(key) || await projects.FindByReadKeyAsync(key, ct) is not { } project)
+            return Failure(401, "unknown_read_key", "A valid read key is required.");
+        if (project.Id != "pastil")
+            return Failure(403, "project_not_connected", "This report belongs to Pastil.");
+        if (before is <= 0)
+            return Failure(400, "invalid_cursor", "The page cursor must be positive.");
+        if (!reader.IsConnected)
+            return Failure(503, "business_not_connected", "The business database is unavailable.");
+
+        try
+        {
+            return Results.Json(await reader.ReadOtherResponsesAsync(before, ct));
+        }
+        catch (System.Data.Common.DbException)
+        {
+            return Failure(503, "registration_responses_unavailable", "The registration responses view is unavailable.");
+        }
     }
 
     private static async Task<IResult> VendorsAsync(HttpContext http, IQueryHandler<GetVendorsReportQuery, VendorsReport> handler, CancellationToken ct)

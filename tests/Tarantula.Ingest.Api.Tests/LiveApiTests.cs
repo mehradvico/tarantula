@@ -45,6 +45,17 @@ public sealed class LiveApiTests(CollectApiTests.Factory factory) : IClassFixtur
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
+    [Theory]
+    [InlineData(null, HttpStatusCode.Unauthorized)]
+    [InlineData("tk_dev_local_only", HttpStatusCode.Unauthorized)]
+    [InlineData(ReadKey, HttpStatusCode.Forbidden)]
+    public async Task VendorAttributionRequiresThePastilProjectReadKey(string? key, HttpStatusCode expected)
+    {
+        // The fixture read key belongs to demo, so even it cannot query Pastil's business connector.
+        var response = await _client.SendAsync(Get("/v1/analytics/vendor-attribution?kind=store&vendorId=12&days=7", key));
+        Assert.Equal(expected, response.StatusCode);
+    }
+
     [Fact]
     public async Task TheWriteKeyCannotRead()
     {

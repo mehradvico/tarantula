@@ -1,140 +1,26 @@
-import type { TarantulaClient } from './client';
-import type { ExperimentAssignment, ExperimentContext } from './types';
-
-type Variant = { key: string; weight: number };
-type Experiment = {
-  key: string;
-  enabled: boolean;
-  salt: string;
-  endsAt?: string;
-  variants: Variant[];
-  conditions: { countries: string[]; languages: string[]; appVersions: string[] };
-};
-type Snapshot = { projectId: string; version: number; experiments: Experiment[] };
-const maxBytes = 60_000;
-const ttl = 60 * 60 * 1000;
-const keyPattern = /^[A-Za-z][A-Za-z0-9_.-]{0,63}$/;
-const isList = (raw: unknown): raw is string[] => Array.isArray(raw)
-  && raw.length <= 10 && raw.every(value => typeof value === 'string' && value.length <= 64);
-
-function parseSnapshot(text: string): Snapshot | null {
-  const raw = JSON.parse(text);
-  if (!raw || raw.schemaVersion !== 1 || typeof raw.projectId !== 'string' || !/^[A-Za-z0-9_-]{1,80}$/.test(raw.projectId)
-    || !Number.isSafeInteger(raw.version) || raw.version < 1 || !Array.isArray(raw.experiments) || raw.experiments.length > 20) return null;
-  const experiments: Experiment[] = [];
-  for (const row of raw.experiments) {
-    if (!row || typeof row.key !== 'string' || !keyPattern.test(row.key) || experiments.some(item => item.key === row.key)
-      || typeof row.enabled !== 'boolean' || typeof row.salt !== 'string' || !/^[A-Za-z0-9_-]{8,64}$/.test(row.salt)
-      || (row.endsAt !== undefined && (typeof row.endsAt !== 'string' || !Number.isFinite(Date.parse(row.endsAt))))
-      || !row.conditions || !isList(row.conditions.countries) || !isList(row.conditions.languages) || !isList(row.conditions.appVersions)
-      || !Array.isArray(row.variants) || row.variants.length < 2 || row.variants.length > 4) return null;
-    const variants: Variant[] = [];
-    for (const item of row.variants) {
-      if (!item || typeof item.key !== 'string' || !keyPattern.test(item.key) || variants.some(variant => variant.key === item.key)
-        || !Number.isInteger(item.weight) || item.weight < 1 || item.weight > 99) return null;
-      variants.push({ key: item.key, weight: item.weight });
-    }
-    if (variants.reduce((total, item) => total + item.weight, 0) !== 100) return null;
-    experiments.push({ key: row.key, enabled: row.enabled, salt: row.salt, endsAt: row.endsAt, conditions: row.conditions, variants });
-  }
-  return { projectId: raw.projectId, version: raw.version, experiments };
-}
-
-function rollout(projectId: string, key: string, salt: string, subject: string) {
-  let hash = 2166136261;
-  for (const value of [projectId, key, salt, subject]) {
-    for (let index = 0; index < value.length; index++) hash = Math.imul(hash ^ value.charCodeAt(index), 16777619);
-    hash = Math.imul(hash, 16777619);
-  }
-  return (hash >>> 0) / 4294967296 * 100;
-}
-
-async function readSnapshot(response: Response) {
-  if (!response.ok || !response.body || Number(response.headers.get('content-length')) > maxBytes) return null;
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let bytes = 0;
-  let text = '';
-  try {
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) return parseSnapshot(text + decoder.decode());
-      bytes += value.byteLength;
-      if (bytes > maxBytes) {
-        await reader.cancel();
-        return null;
-      }
-      text += decoder.decode(value, { stream: true });
-    }
-  } finally { reader.releaseLock(); }
-}
-
-export class ExperimentClient {
-  private cache?: { value: Snapshot; at: number };
-  private task?: AbortController;
-  private readonly exposures = new Set<string>();
-
-  constructor(private readonly analytics: TarantulaClient, private readonly endpoint: string, private readonly key: string) {}
-
-  async fetch() {
-    if (this.task || !this.analytics.experimentSubject()) return false;
-    const task = new AbortController();
-    this.task = task;
-    const timer = setTimeout(() => task.abort(), 5_000);
-    try {
-      const url = new URL('/client/experiments', this.endpoint);
-      if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) return false;
-      url.searchParams.set('k', this.key);
-      const response = await globalThis.fetch(url, { credentials: 'omit', cache: 'no-store', redirect: 'error', signal: task.signal });
-      const snapshot = await readSnapshot(response);
-      if (!snapshot || task.signal.aborted || this.cache && (snapshot.projectId !== this.cache.value.projectId
-        || snapshot.version < this.cache.value.version)) return false;
-      if (this.cache?.value.version !== snapshot.version) this.exposures.clear();
-      this.cache = { value: snapshot, at: Date.now() };
-      return true;
-    } catch { return false; }
-    finally {
-      clearTimeout(timer);
-      if (this.task === task) this.task = undefined;
-      task.abort();
-    }
-  }
-
-  assignment(key: string, context: ExperimentContext = {}): ExperimentAssignment | null {
-    const subject = this.analytics.experimentSubject();
-    const cache = this.cache;
-    if (!subject || !cache || Date.now() - cache.at >= ttl) return null;
-    const { value } = cache;
-    const experiment = value.experiments.find(row => row.key === key);
-    if (!experiment?.enabled || experiment.endsAt && Date.parse(experiment.endsAt) <= Date.now()) return null;
-    const { countries, languages, appVersions } = experiment.conditions;
-    const language = context.language?.toLowerCase();
-    if (countries.length && !countries.includes(context.country?.toUpperCase() ?? '')
-      || languages.length && !languages.some(lang => language === lang || language?.startsWith(lang + '-'))
-      || appVersions.length && !appVersions.includes(context.appVersion ?? '')) return null;
-    const bucket = rollout(value.projectId, key, experiment.salt + ':' + value.version, subject);
-    let edge = 0;
-    for (const item of experiment.variants) {
-      edge += item.weight;
-      if (bucket < edge) return { experiment: key, variant: item.key, revision: value.version };
-    }
-    return null;
-  }
-
-  expose(assignment: ExperimentAssignment, context?: ExperimentContext) {
-    if (!assignment) return false;
-    const current = this.assignment(assignment.experiment, context);
-    if (!current || current.revision !== assignment.revision || current.variant !== assignment.variant) return false;
-    if (this.exposures.has(current.experiment)) return false;
-    this.analytics.track('experiment_exposure', { ...current });
-    this.exposures.add(current.experiment);
-    return true;
-  }
-
-  clear() {
-    this.task?.abort();
-    this.task = undefined;
-    this.cache = undefined;
-    this.exposures.clear();
-  }
+import {experimentVariant,parseExperimentSnapshot,type ExperimentSnapshot} from '../../../console/shared/growth/experiments';
+import type {ConfigContext} from '../../../console/shared/growth/config';
+import type {Consent,Clock,KeyValueStore} from './types';
+interface ExperimentDeps{endpoint:string;key:string;store:KeyValueStore;now:Clock;consent:()=>Consent;subject:()=>string|undefined;session:()=>string|undefined;track:(name:string,properties:Record<string,unknown>)=>void;fetch?:typeof fetch}
+export interface ExperimentAssignment{experiment:string;variant:string;revision:number}
+interface Cache{snapshot:ExperimentSnapshot;at:number}
+/** Experiments never authorize server operations. Assignment and actual exposure are separate actions. */
+export class ExperimentClient{
+ private cache:Cache|undefined;private pending:Promise<boolean>|undefined;private controller:AbortController|undefined;private generation=0;private attempted=-Infinity;private exposed=new Set<string>();private sessionId:string|undefined;
+ private readonly url:string|undefined;private readonly key:string;
+ constructor(private readonly deps:ExperimentDeps){let url:URL|undefined;try{url=new URL('/client/experiments',deps.endpoint);if(!['http:','https:'].includes(url.protocol)||url.username||url.password||!deps.key||deps.key.length>200)url=undefined;else url.searchParams.set('k',deps.key)}catch{}this.url=url?.href;this.key='tk_experiments:'+encodeURIComponent(deps.endpoint)+'|'+encodeURIComponent(deps.key);if(this.allowed())try{const text=deps.store.get(this.key);if(text&&text.length<=65536){const value=JSON.parse(text),snapshot=parseExperimentSnapshot(value.snapshot);if(snapshot&&this.fresh(value.at))this.cache={snapshot,at:value.at}}}catch{}}
+ private allowed(){return this.deps.consent()==='analytics'||this.deps.consent()==='full'}
+ private fresh(at:number){const elapsed=this.deps.now()-at;return typeof at==='number'&&Number.isFinite(at)&&elapsed>=-60000&&elapsed<=86400000}
+ fetch():Promise<boolean>{if(!this.allowed()||!this.url)return Promise.resolve(false);if(this.pending)return this.pending;const elapsed=this.deps.now()-this.attempted;if(elapsed>=0&&elapsed<60000)return Promise.resolve(false);this.attempted=this.deps.now();const generation=this.generation,controller=new AbortController();this.controller=controller;this.pending=this.perform(controller,generation).finally(()=>{if(generation===this.generation)this.pending=undefined});return this.pending}
+ private async perform(controller:AbortController,generation:number){const timer=setTimeout(()=>controller.abort(),5000);let response:Response|undefined;try{response=await(this.deps.fetch??globalThis.fetch)(this.url!,{credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',cache:'no-store',signal:controller.signal});if(!response.ok||Number(response.headers.get('content-length'))>65536||!response.body)return false;const reader=response.body.getReader(),parts:Uint8Array[]=[];let bytes=0;try{while(true){const chunk=await reader.read();if(chunk.done)break;bytes+=chunk.value.byteLength;if(bytes>65536){await reader.cancel();return false}parts.push(chunk.value)}}finally{reader.releaseLock()}const buffer=new Uint8Array(bytes);let offset=0;for(const part of parts){buffer.set(part,offset);offset+=part.length}const snapshot=parseExperimentSnapshot(JSON.parse(new TextDecoder().decode(buffer)));if(!snapshot||this.cache&&(snapshot.projectId!==this.cache.snapshot.projectId||snapshot.version<this.cache.snapshot.version)||generation!==this.generation||controller.signal.aborted||!this.allowed())return false;this.cache={snapshot,at:this.deps.now()};try{this.deps.store.set(this.key,JSON.stringify(this.cache))}catch{}return true}catch{return false}finally{controller.abort();clearTimeout(timer);try{await response?.body?.cancel()}catch{}}}
+ variant(key:string,context:ConfigContext={}):string|null{if(!this.allowed()||!this.cache||!this.fresh(this.cache.at))return null;return experimentVariant(this.cache.snapshot,key,this.deps.subject(),context,this.deps.now())}
+ assignment(key:string,context:ConfigContext={}):ExperimentAssignment|null{const variant=this.variant(key,context);return variant&&this.cache?{experiment:key,variant,revision:this.cache.snapshot.version}:null}
+ /** Call only after the host actually displayed this revision's assigned variant. */
+ expose(assignment:ExperimentAssignment,context:ConfigContext={}):boolean{
+  if(!assignment||!this.cache||assignment.revision!==this.cache.snapshot.version||this.variant(assignment.experiment,context)!==assignment.variant)return false;const {experiment:key,variant}=assignment;const session=this.deps.session();if(!session)return false
+  if(this.sessionId!==session){this.sessionId=session;this.exposed.clear();try{const text=this.deps.store.get(this.key+':exposures');if(text&&text.length<=8192){const old=JSON.parse(text);if(old.session===session&&Array.isArray(old.keys)&&old.keys.length<=100&&old.keys.every((value:unknown)=>typeof value==='string'&&value.length<=180))this.exposed=new Set(old.keys)}}catch{}}
+  const id=this.cache.snapshot.version+':'+key+':'+variant;if(this.exposed.has(id)||this.exposed.size>=100)return false;this.deps.track('experiment_exposure',{experiment:key,revision:this.cache.snapshot.version,variant});this.exposed.add(id);try{this.deps.store.set(this.key+':exposures',JSON.stringify({session,keys:[...this.exposed]}))}catch{}return true
+ }
+ clear(){this.generation++;this.controller?.abort();this.controller=undefined;this.pending=undefined;this.cache=undefined;this.attempted=-Infinity;this.exposed.clear();this.sessionId=undefined;try{this.deps.store.remove(this.key);this.deps.store.remove(this.key+':exposures')}catch{}}
+ shutdown(){this.clear()}
 }

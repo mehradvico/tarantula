@@ -20,7 +20,8 @@ public sealed record CollectEvent(
     string? Url,
     string? Referrer,
     ConsentLevel? Consent,
-    JsonElement? Properties);
+    JsonElement? Properties,
+    string? EventId = null);
 
 public sealed record CollectResponse(int Accepted, int Dropped, IReadOnlyList<RejectedItem> Rejected);
 

@@ -1,0 +1,8 @@
+import {createCipheriv,createDecipheriv,createHash,hkdfSync,randomBytes,timingSafeEqual} from 'node:crypto'
+import type {H3Event} from 'h3'
+import {biAuditKey} from './biState.ts'
+export const growthHash=(text:string)=>createHash('sha256').update(text).digest('hex')
+export function growthProof(secret:unknown,hash:string){return typeof secret==='string'&&/^[A-Za-z0-9_-]{43}$/.test(secret)&&/^[a-f0-9]{64}$/.test(hash)&&timingSafeEqual(Buffer.from(growthHash(secret),'hex'),Buffer.from(hash,'hex'))}
+function key(event:H3Event){const secret=biAuditKey(event);if(secret.length<32)throw createError({statusCode:503,statusMessage:'growth_key_unavailable'});return Buffer.from(hkdfSync('sha256',Buffer.from(secret),Buffer.from(String(useRuntimeConfig(event).projectId)),Buffer.from('tarantula-growth-token-v1'),32))}
+export function sealGrowthToken(event:H3Event,value:string){const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',key(event),iv);cipher.setAAD(Buffer.from(String(useRuntimeConfig(event).projectId)));const bytes=Buffer.concat([cipher.update(value,'utf8'),cipher.final()]);return Buffer.concat([iv,cipher.getAuthTag(),bytes]).toString('base64url')}
+export function openGrowthToken(event:H3Event,value:string){try{if(value.length>8000||!value)throw Error();const bytes=Buffer.from(value,'base64url');if(bytes.length<29||bytes.toString('base64url')!==value)throw Error();const cipher=createDecipheriv('aes-256-gcm',key(event),bytes.subarray(0,12));cipher.setAAD(Buffer.from(String(useRuntimeConfig(event).projectId)));cipher.setAuthTag(bytes.subarray(12,28));return Buffer.concat([cipher.update(bytes.subarray(28)),cipher.final()]).toString('utf8')}catch{throw createError({statusCode:503,statusMessage:'growth_key_unavailable'})}}

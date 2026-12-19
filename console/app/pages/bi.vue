@@ -1,239 +1,76 @@
 <template>
-  <div class="studio">
-    <header class="studio-title">
-      <div>
-        <h2>مرکز تحلیل داده</h2>
-        <p>گزارش آماده را باز کن، منبع عددها را ببین یا یک پرسش جدید بساز.</p>
-      </div>
-      <NuxtLink class="studio-button primary" to="/explore"><Search :size="17" /> کاوش داده‌ها</NuxtLink>
+ <main class="bi-page bi-workspace"><div v-show="!viewed" class="page-head"><div><h2>{{ c('title') }}</h2><p v-if="workspace.data.value" class="bi-hint">{{ c(workspace.data.value.role) }}</p></div><button class="secondary" :disabled="busy" @click="reload"><RefreshCw :size="16"/>{{ c('reload') }}</button></div>
+  <p v-if="workspace.failure.value||failure" class="error" role="alert">{{ workspace.failure.value||failure }}</p><p v-if="workspace.message.value" role="status">{{ workspace.message.value }}</p><p v-if="workspace.loading.value&&!workspace.data.value" class="bi-empty">{{ c('loading') }}</p>
+  <template v-if="workspace.data.value"><nav v-show="!viewed" class="bi-tabs" role="tablist" :aria-label="c('title')"><button v-for="item in tabs" :key="item.id" :id="'bi-tab-'+item.id" type="button" role="tab" :aria-selected="tab===item.id" :tabindex="tab===item.id?0:-1" @keydown="tabKey($event,item.id)" :aria-controls="'bi-panel-'+tab" @click="switchTab(item.id)"><component :is="item.icon" :size="16"/>{{ c(item.id) }}</button></nav>
+   <div v-show="!viewed" :id="'bi-panel-'+tab" role="tabpanel" :aria-labelledby="'bi-tab-'+tab" :aria-busy="busy">
+    <BiLibrary v-if="tab==='library'" :workspace="workspace.data.value" :busy="busy" :commit="workspace.mutate" @view="view" @inspect="inspect"/>
+    <BiModelEditor v-else-if="tab==='models'" :key="editorKey" :workspace="workspace.data.value" :catalog="catalog" :busy="busy" :initial-id="initialId" :seed="seed" :commit="workspace.mutate" @dirty="dirty=$event"/>
+    <BiDashboardEditor v-else-if="tab==='dashboard'" :key="editorKey" :workspace="workspace.data.value" :busy="busy" :initial-id="initialId" @changed="workspace.load" @view="view" @dirty="dirty=$event"/>
+    <BiSources v-else-if="tab==='sources'" :workspace="workspace.data.value" :busy="busy" :commit="workspace.mutate"/>
+    <BiTools v-else :key="tab" :workspace="workspace.data.value" :tab="tab as 'sharing'|'subscriptions'|'access'|'audit'|'assistant'" :busy="busy" :commit="workspace.mutate" @seed="loadSeed"/>
+   </div>
+   <section v-if="inspected&&!viewed" class="card bi-stack bi-subsection"><div class="section-head"><h3>{{ c(inspected.mode) }} · {{ inspected.item.name }}</h3><button class="icon-button" :aria-label="c('close')" @click="inspected=null"><X :size="17"/></button></div><template v-if="inspected.mode==='lineage'"><ul class="bi-list"><li v-for="node in lineage" :key="node.id"><GitBranch :size="16"/><span>{{ lineageName(node) }} <small class="bi-code">{{ node.id }}</small></span></li></ul></template><template v-else><p v-if="!revisions.length" class="bi-hint">{{ c('empty') }}</p><ul class="bi-list"><li v-for="revision in revisions" :key="revision.version"><span class="bi-grow">{{ c('version') }} {{ nf.format(revision.version) }} · {{ revision.name }}</span><button v-if="inspected.item.kind==='model'&&revision.spec" class="secondary" @click="restore(revision)">{{ c('restore') }}</button></li></ul></template></section>
+   <section v-if="viewed" class="bi-view bi-stack" aria-labelledby="bi-view-title" :aria-busy="running">
+    <header class="bi-view-header">
+     <button ref="viewBack" type="button" class="secondary bi-view-back" @click="closeView"><ArrowLeft :size="16" aria-hidden="true"/>{{ language==='fa'?'بازگشت به فضای گزارش‌ها':'Back to reporting workspace' }}</button>
+     <h2 id="bi-view-title" dir="auto">{{ viewed.name }}</h2>
+     <button v-if="!board" type="button" class="secondary" :disabled="running" @click="runView"><RefreshCw :size="15" aria-hidden="true"/>{{ c('reload') }}</button>
     </header>
-
-    <nav class="studio-tabs" aria-label="بخش‌های تحلیل داده">
-      <NuxtLink v-for="tab in tabs" :key="tab.key" :to="tab.key === 'library' ? '/bi' : { path: '/bi', query: { view: tab.key } }"
-        :aria-current="view === tab.key ? 'page' : undefined">{{ tab.label }}</NuxtLink>
-    </nav>
-
-    <template v-if="view === 'library'">
-      <section class="library" aria-label="گزارش‌های آماده">
-        <NuxtLink v-for="item in reports" :key="item.to" :to="item.to" class="card studio-card report-card">
-          <component :is="item.icon" :size="21" aria-hidden="true" />
-          <div><h3>{{ item.title }}</h3><p>{{ item.detail }}</p></div>
-          <ChevronLeft :size="18" aria-hidden="true" />
-        </NuxtLink>
-      </section>
-      <section class="card studio-card" aria-labelledby="questions-title">
-        <h3 id="questions-title">پرسش‌های ذخیره‌شده</h3>
-        <ul v-if="saved.length" class="resource-list">
-          <li v-for="question in saved" :key="question.id">
-            <NuxtLink :to="{ path: '/explore', query: { question: question.id } }">{{ question.name }}</NuxtLink>
-            <span>{{ SOURCES[question.analysis.source].label }}</span>
-          </li>
-        </ul>
-        <p v-else>{{ storageFailed ? 'خواندن پرسش‌های ذخیره‌شده ممکن نبود.' : 'پرسش‌هایی که در کاوش ذخیره می‌کنی، در همین مرورگر اینجا دیده می‌شوند.' }}</p>
-      </section>
-    </template>
-
-    <template v-else-if="view === 'catalog'">
-      <section class="card studio-card" aria-labelledby="catalog-title">
-        <h3 id="catalog-title">منابع قابل کاوش</h3>
-        <details v-for="(source, id) in SOURCES" :key="id" class="catalog-row">
-          <summary>{{ source.label }}</summary>
-          <p>{{ source.description }}</p>
-          <p>{{ source.fields.map(field => field.label).join('، ') }}</p>
-          <NuxtLink class="studio-button" :to="{ path: '/explore', query: { source: id } }">باز کردن داده</NuxtLink>
-        </details>
-      </section>
-      <section class="card studio-card" aria-labelledby="glossary-title">
-        <h3 id="glossary-title">واژه‌نامهٔ شاخص‌ها</h3>
-        <dl class="glossary">
-          <div><dt>نشست</dt><dd>مجموعهٔ بازدیدها و تعامل‌هایی که با یک شناسهٔ نشست ثبت شده‌اند.</dd></div>
-          <div><dt>ریزش مشاهده‌شده</dt><dd>سهم نشست‌های تعیین‌تکلیف‌شده‌ای که صفحهٔ بعدی برایشان ثبت نشده است.</dd></div>
-          <div><dt>فروش ناخالص</dt><dd>مبلغ سفارش و رزرو ثبت‌شده، قبل از محاسبهٔ سود و تعدیل‌های مالی.</dd></div>
-          <div><dt>UTM</dt><dd>برچسب‌های داخل لینک برای تشخیص منبع، کانال و کمپین بازدید.</dd></div>
-        </dl>
-      </section>
-    </template>
-
-    <section v-else-if="view === 'lineage'" class="card studio-card" aria-labelledby="lineage-title">
-      <header class="studio-title">
-        <div><h3 id="lineage-title">گراف وابستگی گزارش‌ها</h3><p>از منبع داده تا عددی که در داشبورد می‌بینی. برای جزئیات روی هر مورد بزن.</p></div>
-        <label>گزارش
-          <select v-model="flowKey" class="studio-input">
-            <option v-for="(flow, key) in REPORT_FLOWS" :key="key" :value="key">{{ flow.title }}</option>
-          </select>
-        </label>
-      </header>
-      <ol class="lineage" aria-label="مراحل تشکیل گزارش">
-        <li v-for="(stage, stageIndex) in REPORT_FLOWS[flowKey].stages" :key="stage.kind">
-          <h4>{{ stage.kind }}</h4>
-          <button v-for="(node, nodeIndex) in stage.nodes" :key="node.label" type="button" class="studio-node"
-            :aria-pressed="selection[0] === stageIndex && selection[1] === nodeIndex" @click="selection = [stageIndex, nodeIndex]">{{ node.label }}</button>
-          <ChevronLeft v-if="stageIndex < REPORT_FLOWS[flowKey].stages.length - 1" class="edge" :size="16" aria-hidden="true" />
-        </li>
-      </ol>
-      <div v-if="current" class="node-detail">
-        <strong>{{ current.label }}</strong>
-        <p>{{ current.detail }}</p>
-        <code v-if="current.technical" dir="ltr">{{ current.technical }}</code>
-        <NuxtLink v-if="current.link" :to="current.link" class="studio-button">باز کردن گزارش</NuxtLink>
-      </div>
-      <p>این نقشه وابستگی گزارش‌های داخلی این نسخه را نشان می‌دهد.</p>
-    </section>
-
-    <BusinessSqlPanel v-else-if="view === 'sql'" />
-
-    <section v-else class="card studio-card" aria-labelledby="connection-title">
-      <header class="studio-title">
-        <div><h3 id="connection-title">سلامت اتصال‌ها</h3><p>وضعیت API، اتصال پاستیل و خواندن هر گزارش رویداد را ببین.</p></div>
-        <button type="button" class="studio-button primary" :disabled="checking" @click="checkConnections"><RefreshCw :size="16" /> {{ checking ? 'در حال بررسی' : 'بررسی دوباره' }}</button>
-      </header>
-      <ul class="resource-list" aria-live="polite">
-        <li v-for="item in connections" :key="item.key">
-          <div><strong>{{ item.label }}</strong><p>{{ item.hint }}</p></div>
-          <span class="connection-state" :data-state="status?.[item.key]">{{ status ? connectionLabels[status[item.key]] : checking ? 'در حال بررسی' : 'بررسی نشده' }}</span>
-        </li>
-      </ul>
-      <p v-if="connectionError" role="alert">بررسی اتصال انجام نشد. کنسول را دوباره بارگذاری کن.</p>
-    </section>
-
-    <section class="card studio-card metabase">
-      <div><h3>ابزار پیشرفتهٔ متابیس</h3><p>ویرایشگر SQL، داشبوردهای تیمی، تبدیل داده و ابزارهای نسخهٔ متابیس در سرویس متصل در دسترس‌اند.</p></div>
-      <a v-if="metabase" :href="metabase" rel="noopener noreferrer" target="_blank" class="studio-button">
-        باز کردن متابیس <ExternalLink :size="16" />
-      </a>
-      <p v-else>متابیس برای این کنسول تنظیم نشده است.</p>
-    </section>
-  </div>
+    <div v-if="board" class="bi-view-filters">
+     <nav v-if="board.tabs?.length" class="bi-view-tabs" :aria-label="c('allTabs')">
+      <button type="button" :aria-pressed="selectedTab===''" @click="selectedTab=''">{{ c('allTabs') }}</button>
+      <button v-for="item in board.tabs" :key="item.id" type="button" :aria-pressed="selectedTab===item.id" @click="selectedTab=item.id">{{ item.label }}</button>
+     </nav>
+     <form class="bi-view-filter-form" @submit.prevent="runView">
+      <label>{{ c('days') }}<SearchableSelect :model-value="String(days)" :options="periods" :label="c('days')" :searchable="false" @update:model-value="value=>days=Number(value) as 7|30|90"/></label>
+      <label v-for="parameter in board.parameters" :key="parameter.id">{{ parameter.label }}<input v-model="parameters[parameter.id]" :type="parameter.type==='date'?'date':'text'" :inputmode="parameter.type==='number'?'decimal':'text'" maxlength="200"/></label>
+      <button type="submit" class="primary" :disabled="running"><Play :size="15" aria-hidden="true"/>{{ language==='fa'?'اعمال فیلترها':'Apply filters' }}</button>
+     </form>
+     <p v-if="board.cards.some(card=>card.kind==='sql')" class="bi-hint">{{ language==='fa'?'کارت‌های SQL از پارامترهای ذخیره‌شدهٔ خودشان استفاده می‌کنند.':'SQL cards use their saved parameters.' }}</p>
+    </div>
+    <p v-if="running" class="bi-view-state bi-hint" role="status">{{ c('loading') }}</p>
+    <p v-else-if="stale" class="bi-view-state bi-hint" role="status">{{ language==='fa'?'برای به‌روزرسانی نتایج، فیلترها را اعمال کنید.':'Apply your filters to refresh the results.' }}</p>
+    <BiViewer v-if="result&&!stale" :result="result" :options="appliedOptions" :query="viewQuery" :busy="running" :columns="board?.columns"/>
+   </section>
+  </template>
+ </main>
 </template>
-
 <script setup lang="ts">
-import { ChevronLeft, ExternalLink, LayoutDashboard, Link2, RefreshCw, Route, Search, Store, Users } from 'lucide-vue-next'
-import { REPORT_FLOWS } from '~/data/report-lineage'
-import { SOURCES } from '~/utils/analysis'
-import { readSavedQuestions, type SavedQuestion } from '~/utils/savedQuestions'
+import { reportFieldName } from '~~/shared/presentation/values'
+function lineageName(node:{id:string;label:string}){return reportFieldName(node.id.replace(/^[^:]+:/,''),node.label,language.value)}
 
-definePageMeta({ title: 'هوش تجاری' })
-const config = useRuntimeConfig()
-const route = useRoute()
-const tabs = [
-  { key: 'library', label: 'کتابخانهٔ گزارش‌ها' }, { key: 'catalog', label: 'منابع و واژه‌نامه' },
-  { key: 'lineage', label: 'گراف وابستگی' }, { key: 'sql', label: 'گزارش SQL' }, { key: 'health', label: 'سلامت اتصال‌ها' },
-] as const
-const view = computed(() => tabs.find(tab => tab.key === route.query.view)?.key ?? 'library')
-const reports = [
-  { title: 'نمای کلی پاستیل', detail: 'رفتار، تبدیل خرید و فروش', to: '/', icon: LayoutDashboard },
-  { title: 'مسیر کاربران', detail: 'صفحه‌های بعد، تعامل، ریزش و خطا', to: '/journey', icon: Route },
-  { title: 'فهرست Vendor', detail: 'شهر، فروش و موارد نیازمند توجه', to: '/vendors', icon: Store },
-  { title: 'گزارش User', detail: 'ثبت‌نام، منبع ورود و الگوی خرید', to: '/users', icon: Users },
-  { title: 'ساخت لینک UTM', detail: 'آماده‌سازی لینک انتشار کمپین', to: '/campaigns', icon: Link2 },
-]
-const flowKey = ref<keyof typeof REPORT_FLOWS>('behavior')
-const selection = ref<[number, number]>([0, 0])
-watch(flowKey, () => { selection.value = [0, 0] })
-const current = computed(() => REPORT_FLOWS[flowKey.value].stages[selection.value[0]]?.nodes[selection.value[1]])
-const saved = ref<SavedQuestion[]>([])
-const storageFailed = ref(false)
-
-const metabase = computed(() => {
-  try {
-    const url = new URL(String(config.public.metabaseUrl))
-    if ((url.protocol === 'https:' || url.protocol === 'http:') && !url.username && !url.password) return url.href
-  } catch {
-    // A missing installation leaves the local tools available.
-  }
-  return ''
+const confirmDiscard = useDiscardChanges()
+import {ArrowLeft,FolderOpen,Network,Database,Share2,Mail,ShieldCheck,History,Sparkles,LayoutDashboard,RefreshCw,X,GitBranch,Play} from 'lucide-vue-next'
+import type {ExploreDataset,ExploreQuery} from '../../shared/reports/exploration'
+import type {BiContent,BiModelSpec} from '../../shared/bi/types'
+import type {DashboardSpec} from '../../shared/dashboards/definition'
+import type {BiRunResult} from '../../server/utils/biExecution'
+import '~/assets/css/bi.css'
+definePageMeta({title:'فضای کار گزارش‌ها'})
+const {c,error,nf,language}=useBiCopy(),workspace=useBiWorkspace(),route=useRoute(),tab=ref('library'),dirty=ref(false),initialId=ref(''),editorKey=ref(0),seed=shallowRef<BiModelSpec|undefined>(),catalog=shallowRef<ExploreDataset[]>([]),failure=ref(''),running=ref(false),busy=computed(()=>workspace.loading.value||workspace.saving.value),viewed=shallowRef<BiContent|null>(null),result=shallowRef<BiRunResult|null>(null),board=shallowRef<DashboardSpec|null>(null),days=ref<7|30|90>(7),selectedTab=ref(''),parameters=ref<Record<string,string>>({}),appliedOptions=shallowRef<Record<string,unknown>>({}),viewQuery=shallowRef<ExploreQuery|undefined>(),applied=ref(''),inspected=shallowRef<{item:BiContent;mode:'history'|'lineage'}|null>(null),revisions=shallowRef<{version:number;name:string;spec?:BiModelSpec}[]>([]),lineage=shallowRef<{id:string;label:string}[]>([])
+const allTabs=[{id:'library',icon:FolderOpen},{id:'models',icon:Network},{id:'dashboard',icon:LayoutDashboard},{id:'sources',icon:Database},{id:'sharing',icon:Share2},{id:'subscriptions',icon:Mail},{id:'access',icon:ShieldCheck},{id:'audit',icon:History},{id:'assistant',icon:Sparkles}] as const,tabs=computed(()=>allTabs.filter(item=>workspace.data.value?.role==='owner'||(['library','subscriptions'].includes(item.id)||workspace.data.value?.role==='analyst'&&['models','dashboard','assistant'].includes(item.id)))),periods=computed(()=>[7,30,90].map(value=>({value:String(value),label:nf.format(value)+' '+c('days'),raw:true}))),viewOptions=computed(()=>board.value?{days:days.value,tab:selectedTab.value,parameters:parameters.value}:{}),stale=computed(()=>!!result.value&&applied.value!==JSON.stringify(viewOptions.value))
+let initializingView=false
+const viewBack=ref<HTMLButtonElement|null>(null)
+let viewOrigin:HTMLElement|null=null
+let request=0,controller:AbortController|undefined,inspectController:AbortController|undefined,disposed=false
+async function switchTab(value:string){if(value===tab.value)return;if(dirty.value&&!(await confirmDiscard()))return;dirty.value=false;tab.value=value;seed.value=undefined;initialId.value='';editorKey.value++}
+async function tabKey(event:KeyboardEvent,current:string){if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;event.preventDefault();const index=tabs.value.findIndex(item=>item.id===current),step=(event.key==='ArrowRight'?1:-1)*(language.value==='fa'?-1:1),next=event.key==='Home'?0:event.key==='End'?tabs.value.length-1:(index+step+tabs.value.length)%tabs.value.length,value=tabs.value[next]?.id;if(value){await switchTab(value);if(tab.value===value)void nextTick(()=>document.getElementById('bi-tab-'+value)?.focus())}}
+async function loadSeed(value:BiModelSpec){await switchTab('models');if(tab.value!=='models')return false;seed.value=value;editorKey.value++;return true}
+async function reload(){if(dirty.value&&!(await confirmDiscard()))return;await workspace.load()}
+async function view(item:BiContent){initializingView=true;controller?.abort();controller=new AbortController();const id=++request;viewed.value=item;result.value=null;board.value=null;viewQuery.value=undefined;failure.value='';running.value=true;try{const definition=await $fetch<{spec?:DashboardSpec;query?:ExploreQuery}>('/api/bi/definition',{query:{kind:item.kind,id:item.id},signal:controller.signal});if(id!==request||disposed)return;board.value=definition.spec??null;viewQuery.value=definition.query;days.value=definition.spec?.days??7;parameters.value=Object.fromEntries((definition.spec?.parameters??[]).map(parameter=>[parameter.id,parameter.defaultValue]));selectedTab.value='';running.value=false;await nextTick();if(id===request&&!disposed){initializingView=false;await runView()}}catch(reason){if(id===request&&!disposed)failure.value=error(reason)}finally{if(id===request){running.value=false;initializingView=false}}}
+async function runView(){if(!viewed.value)return;controller?.abort();controller=new AbortController();const id=++request,item=viewed.value,options=JSON.parse(JSON.stringify(viewOptions.value)) as Record<string,unknown>;running.value=true;failure.value='';result.value=null;try{const value=await $fetch<BiRunResult>('/api/bi/run',{method:'POST',body:{kind:item.kind,id:item.id,...options},signal:controller.signal});if(id===request&&!disposed){result.value=value;appliedOptions.value=options;applied.value=JSON.stringify(options)}}catch(reason){if(id===request&&!disposed)failure.value=error(reason)}finally{if(id===request)running.value=false}}
+function closeView(){initializingView=false;request++;controller?.abort();running.value=false;viewed.value=null;result.value=null;board.value=null;void nextTick(()=>viewOrigin?.focus())}
+watch(viewed,(value,previous)=>{
+ if(value&&!previous){
+  viewOrigin=document.activeElement instanceof HTMLElement?document.activeElement:null
+  void nextTick(()=>viewBack.value?.focus())
+ }
 })
-
-const connections = [
-  { key: 'api', label: 'API تارانتولا', hint: 'دسترسی کنسول به سرویس گزارش‌گیری' },
-  { key: 'business', label: 'دادهٔ پاستیل', hint: 'اتصال فقط‌خواندنی برای Vendor، User و فروش' },
-  { key: 'events', label: 'رویدادهای بازدید', hint: 'خواندن مسیر کاربران از ClickHouse' },
-  { key: 'commerce', label: 'خرید و رزرو', hint: 'خواندن قیف‌ها و خطاهای پرداخت از ClickHouse' },
-] as const
-const connectionLabels = {
-  ready: 'آمادهٔ خواندن', unavailable: 'پاسخ نداد', not_connected: 'تنظیم نشده',
-  unauthorized: 'کلید خواندن پذیرفته نشد', not_supported: 'در نسخهٔ متصل موجود نیست', read_failed: 'خواندن منبع ناموفق بود',
-  invalid_response: 'پاسخ API نامعتبر است', range_limited: 'بازه از سقف گزارش بزرگ‌تر است',
-}
-type ConnectionKey = typeof connections[number]['key']
-const status = shallowRef<Record<ConnectionKey, keyof typeof connectionLabels>>()
-const checking = ref(false)
-const connectionError = ref(false)
-
-async function checkConnections() {
-  checking.value = true
-  connectionError.value = false
-  try {
-    status.value = await $fetch<Record<ConnectionKey, keyof typeof connectionLabels>>('/api/connections')
-  } catch {
-    status.value = undefined
-    connectionError.value = true
-  } finally {
-    checking.value = false
-  }
-}
-
-function loadView() {
-  if (view.value === 'health' && !status.value && !checking.value) void checkConnections()
-  if (view.value === 'library') {
-    try {
-      saved.value = readSavedQuestions()
-      storageFailed.value = false
-    } catch {
-      saved.value = []
-      storageFailed.value = true
-    }
-  }
-}
-
-onMounted(loadView)
-watch(view, loadView)
+watch(()=>JSON.stringify(viewOptions.value),()=>{if(running.value&&!initializingView){request++;controller?.abort();running.value=false}})
+async function inspect(item:BiContent,mode:'history'|'lineage'){inspectController?.abort();inspectController=new AbortController();const current={item,mode};inspected.value=current;revisions.value=[];lineage.value=[];try{const value=await $fetch<{revisions?:typeof revisions.value;nodes?:typeof lineage.value}>('/api/bi/'+mode,{query:{kind:item.kind,id:item.id},signal:inspectController.signal});if(inspected.value!==current||disposed)return;revisions.value=value.revisions??[];lineage.value=value.nodes??[]}catch(reason){if(!disposed)failure.value=error(reason)}}
+async function restore(revision:{spec?:BiModelSpec}){if(!revision.spec||!inspected.value)return;const modelId=inspected.value.item.id;if(await loadSeed(revision.spec))initialId.value=modelId}
+watch(()=>route.fullPath,async()=>{if(!workspace.data.value)return;const model=typeof route.query.model==='string'?route.query.model:'';const dashboard=typeof route.query.dashboard==='string'?route.query.dashboard:'';if(model&&workspace.data.value.models.some(item=>item.id===model)){await switchTab('models');if(tab.value==='models'){initialId.value=model;editorKey.value++}}else if(dashboard&&workspace.data.value.role!=='viewer'){await switchTab('dashboard');if(tab.value==='dashboard'){initialId.value=dashboard;editorKey.value++}}else if(typeof route.query.tab==='string'&&tabs.value.some(item=>item.id===route.query.tab))await switchTab(route.query.tab)})
+onBeforeRouteLeave(async()=>!dirty.value||await confirmDiscard('leave'))
+onMounted(async()=>{await workspace.load();try{const value=await $fetch<ExploreDataset[]>('/api/reports/catalog');if(!disposed)catalog.value=value}catch(reason){failure.value=error(reason)}if(typeof route.query.tab==='string'&&tabs.value.some(item=>item.id===route.query.tab))tab.value=route.query.tab;const model=typeof route.query.model==='string'?route.query.model:'';if(model&&workspace.data.value?.models.some(item=>item.id===model)){tab.value='models';initialId.value=model}const dashboard=typeof route.query.dashboard==='string'?route.query.dashboard:'';if(dashboard&&workspace.data.value?.role!=='viewer'){tab.value='dashboard';initialId.value=dashboard}})
+onBeforeUnmount(()=>{disposed=true;request++;controller?.abort();inspectController?.abort()})
 </script>
-
-<style>
-.studio { display: grid; gap: 18px; max-inline-size: 1300px; margin-inline: auto; min-inline-size: 0; }
-.studio-title, .studio-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.studio-title { justify-content: space-between; }
-.studio h2 { font-size: clamp(1.7rem, 3vw, 2.2rem); margin-block-end: 6px; }
-.studio h3 { font-size: 1.03rem; }
-.studio p, .studio dd { color: var(--label-2); font-size: .83rem; line-height: 1.65; }
-.studio h3 + p { margin-block-start: 4px; }
-.studio-tabs { display: flex; gap: 4px; flex-wrap: wrap; border-block-end: 1px solid var(--separator); }
-.studio-tabs a, .studio-button, .studio-input { display: inline-flex; align-items: center; gap: 7px; min-height: var(--target); padding: 6px 11px; font-size: .84rem; }
-.studio-tabs a { border-block-end: 3px solid transparent; color: var(--label-2); }
-.studio-tabs a[aria-current='page'] { border-color: var(--tint); color: var(--label); }
-.studio-button, .studio-input { border: 1px solid var(--separator); border-radius: 9px; color: var(--label); background: var(--surface-2); }
-.studio-button:hover { border-color: var(--tint-text); }
-.studio-button.primary { color: var(--on-tint); background: var(--tint); font-weight: 800; border-color: transparent; }
-.studio-button:disabled { opacity: .58; cursor: default; }
-.studio-card { display: grid; gap: 10px; padding: 16px; min-inline-size: 0; border-radius: 14px; }
-.studio .library { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 10px; }
-.studio .report-card { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
-.studio .report-card:hover { border-color: var(--tint-text); }
-.studio .report-card svg, .studio .edge { color: var(--tint-text); }
-.studio .resource-list, .studio .lineage { padding: 0; margin: 0; list-style: none; }
-.studio .resource-list li { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 10px 0; border-block-end: 1px solid var(--separator-soft); }
-.studio .resource-list li span { color: var(--label-2); font-size: .82rem; text-align: end; }
-.studio .resource-list a { display: inline-flex; align-items: center; min-height: 44px; color: var(--tint-text); }
-.studio .catalog-row { padding-block: 4px; border-block-end: 1px solid var(--separator-soft); }
-.studio .catalog-row summary { display: list-item; padding: 10px 0; cursor: pointer; min-height: 44px; }
-.studio .catalog-row p { margin-block: 5px 8px; }
-.studio .glossary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr)); gap: 12px; margin: 0; }
-.studio dt { font-weight: 800; font-size: .88rem; }
-.studio dd { margin: 4px 0 0; }
-.studio .lineage { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
-.studio .lineage li { position: relative; display: grid; gap: 8px; align-content: start; min-inline-size: 0; }
-.studio .lineage h4 { margin: 0; color: var(--label-2); font-size: .77rem; }
-.studio .edge { position: absolute; inset-inline-end: -18px; inset-block-start: 38px; }
-.studio .studio-node { text-align: start; min-height: var(--target); padding: 8px; border: 1px solid var(--separator); border-radius: 9px; background: var(--surface-2); font-size: .82rem; }
-.studio .studio-node[aria-pressed='true'] { background: var(--tint-fill); color: var(--tint-text); border-color: var(--tint-text); }
-.studio .node-detail { display: grid; justify-items: start; gap: 7px; padding: 12px; border-block-start: 1px solid var(--separator-soft); }
-.studio .node-detail code { max-inline-size: 100%; overflow-wrap: anywhere; color: var(--label-2); }
-.studio .resource-list .connection-state[data-state='ready'] { color: #75e3b7; }
-.studio .resource-list .connection-state[data-state='unavailable'], .studio .resource-list .connection-state[data-state='read_failed'] { color: #ff9a87; }
-.studio .metabase { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
-@media (max-width: 720px) {
-  .studio .lineage { grid-template-columns: minmax(0, 1fr); gap: 25px; }
-  .studio .edge { inset: auto 12px -21px auto; transform: rotate(-90deg); }
-}
-</style>

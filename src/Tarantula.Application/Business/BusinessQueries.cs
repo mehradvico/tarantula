@@ -162,6 +162,7 @@ public sealed class GetVendorsReportHandler(IProjectRegistry projects, IBusiness
 
         var facts = await reader.GetVendorsAsync(cancellationToken);
         var rows = facts
+            .Where(v => v.Active && v.Approved == true)
             .Where(v => query.Kind is null || v.Kind == query.Kind)
             .Select(v => new VendorRow(v, VendorSignal.For(v)))
             // Vendors with the most signals first, then the biggest sellers: what to look at first.

@@ -1,0 +1,64 @@
+{
+  "checkedAtUtc": "2026-11-22T09:04:12.993589+00:00",
+  "via": "existing server API tunnel5081",
+  "writes": "none",
+  "schema": {
+    "status": 200,
+    "tables": [
+      "tarantula.AnalyticsEligibleVendors",
+      "tarantula.AnalyticsLinkPurchases",
+      "tarantula.AnalyticsProductCatalog",
+      "tarantula.AnalyticsProductPurchases",
+      "tarantula.AnalyticsServiceBookings",
+      "tarantula.AnalyticsVendorProducts",
+      "tarantula.ShopPayments",
+      "tarantula.ShopRefunds"
+    ]
+  },
+  "eligible": {
+    "status": 200,
+    "data": {
+      "columns": [
+        {
+          "name": "eligible",
+          "type": "number"
+        }
+      ],
+      "rows": [
+        [
+          "34"
+        ]
+      ],
+      "truncated": false,
+      "truncatedCells": false
+    },
+    "error": null
+  },
+  "decimal": {
+    "status": 200,
+    "data": {
+      "columns": [
+        {
+          "name": "exact",
+          "type": "number"
+        }
+      ],
+      "rows": [
+        [
+          "1.1"
+        ]
+      ],
+      "truncated": false,
+      "truncatedCells": false
+    },
+    "error": null
+  },
+  "denied": {
+    "status": 400,
+    "data": null,
+    "error": "sql_not_allowed"
+  },
+  "unauthorized": {
+    "status": 401
+  }
+}

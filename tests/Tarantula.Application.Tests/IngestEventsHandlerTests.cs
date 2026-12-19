@@ -227,4 +227,18 @@ public class IngestEventsHandlerTests
 
         Assert.Equal(2, store.Stored.Select(e => e.Id).Distinct().Count());
     }
+
+    [Fact]
+    public async Task Diagnostics_are_whitelisted_and_anonymous_diagnostics_are_dropped()
+    {
+        var (handler,store)=Create();const string properties="""{"error_type":"TypeError","script_path":"/app.js?token=SECRET","line":1,"column":2,"app_version":"2.0","message":"SECRET"}""";
+        var result=await handler.HandleAsync(Command(events:[Event("$error",properties:properties),Event("$error",consent:ConsentLevel.Anonymous,properties:properties)]),default);
+        Assert.Equal(1,result.Value!.Accepted);Assert.Equal(1,result.Value.Dropped);var row=Assert.Single(store.Stored);Assert.Null(row.UserId);Assert.Null(row.UserAgent);Assert.DoesNotContain("SECRET",row.PropertiesJson);
+    }
+    [Fact]
+    public async Task Invalid_diagnostics_do_not_block_other_events()
+    {
+        var (handler,store)=Create();var result=await handler.HandleAsync(Command(events:[Event("$performance",properties:"""{"metric":"ttfb","value":-1}"""),Event()]),default);
+        Assert.Equal(1,result.Value!.Accepted);Assert.Equal("invalid_diagnostic",Assert.Single(result.Value.Rejected).Reason);Assert.Equal("$pageview",Assert.Single(store.Stored).Name.Value);
+    }
 }

@@ -1,0 +1,27 @@
+{
+  "checkedAtUtc": "2026-11-22T02:28:12.452273+00:00",
+  "base": "https://t.pastil.pet",
+  "liveFlagsCreated": false,
+  "pageStatus": 200,
+  "privateConfigWithoutSession": 401,
+  "sdk": {
+    "status": 200,
+    "bytes": 19942,
+    "matchesCurrentSourceBundle": true,
+    "hasFetchConfig": true,
+    "hasGetValue": true
+  },
+  "publicConfigBeforeAnyPublish": {
+    "status": 404,
+    "draftLeaked": false,
+    "historyLeaked": false,
+    "cacheControl": null,
+    "vary": null
+  },
+  "wrongPublicKeyStatus": 401,
+  "preflight": {
+    "status": 204,
+    "allowOrigin": "https://app.pastil.pet",
+    "allowHeaders": "X-Tarantula-Key"
+  }
+}

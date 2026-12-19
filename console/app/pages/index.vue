@@ -1,188 +1,229 @@
 <template>
-  <div class="dashboard">
-    <header class="dashboard-intro">
+  <div class="overview">
+    <header class="overview-header">
       <div>
-        <h2>نمای کلی پاستیل</h2>
-        <p>رفتار کاربران، ریزش خرید و رزرو، و عملکرد فروش</p>
+        <h2>{{ $t('نمای کلی') }}</h2>
+        <p>{{ $t('وضعیت زنده‌ی پروژه‌ی') }} <strong>Pastil</strong></p>
       </div>
-      <div class="dash-actions">
-        <NuxtLink to="/campaigns" class="dash-button">ساخت لینک UTM</NuxtLink>
-        <NuxtLink v-if="example" to="/" class="dash-button">بازگشت به دادهٔ پروژه</NuxtLink>
-        <NuxtLink v-else to="/?sample=1" class="dash-button">مشاهدهٔ نمونه</NuxtLink>
-        <NuxtLink :to="example ? '/journey?example=1' : `/journey?hours=${hours}`" class="dash-button primary"><Route :size="17" /> مسیر کاربران</NuxtLink>
-      </div>
+      <nav class="overview-actions" :aria-label="copy('گزارش‌ها و داشبوردها', 'Reports and dashboards')">
+        <NuxtLink to="/dashboards"><LayoutDashboard :size="17" aria-hidden="true" />{{ copy('داشبوردها', 'Dashboards') }}</NuxtLink>
+        <NuxtLink to="/bi"><TableProperties :size="17" aria-hidden="true" />{{ $t('فضای کار گزارش‌ها') }}</NuxtLink>
+      </nav>
     </header>
 
-    <div v-if="example" class="dash-status sample" role="status"><FlaskConical :size="17" /> همهٔ اعداد این صفحه دادهٔ نمونه‌اند.</div>
-    <div v-else class="dash-status" role="status">
-      <span><i :data-state="behaviorState" />رویدادها {{ statusLabel(behaviorState) }}</span>
-      <span><i :data-state="salesState" />فروش پاستیل {{ statusLabel(salesState) }}</span>
-    </div>
+    <OverviewCommerce />
 
-    <section class="dash-section" aria-labelledby="product-heading">
-      <header class="dash-section-head">
-        <div><h2 id="product-heading">رفتار و تبدیل خرید و رزرو</h2><p>نشست‌های مشاهده‌شده در پروژه</p></div>
-        <label v-if="!example">بازهٔ رفتار
-          <select v-model.number="hours" class="dash-input" aria-label="بازهٔ رفتار">
-            <option :value="1">۱ ساعت اخیر</option><option :value="6">۶ ساعت اخیر</option><option :value="24">۲۴ ساعت اخیر</option><option :value="168">۷ روز اخیر</option><option :value="720">۳۰ روز اخیر</option>
-          </select>
-        </label>
-      </header>
-      <ProductDashboard v-if="behavior" :data="behavior" :hours="hours" :example="example" />
-      <div v-else class="dash-card unavailable">
-        <p v-if="behaviorState === 'loading'" role="status">در حال دریافت رویدادها…</p>
-        <template v-else>
-          <div><h3>گزارش رفتار در دسترس نیست</h3><p>{{ behaviorMessage }}</p></div>
-          <button type="button" class="dash-button" @click="loadBehavior">تلاش دوباره</button>
-        </template>
+    <section class="overview-section" aria-labelledby="business-heading">
+      <h3 id="business-heading">{{ copy('شاخص‌های کسب‌وکار', 'Business metrics') }}</h3>
+      <BusinessState :state="bizState" @retry="bizReload" />
+      <div v-if="bizData" class="overview-metrics">
+        <NuxtLink to="/users" class="card metric">
+          <div class="metric-caption"><Users :size="16" aria-hidden="true" />{{ copy('کاربران', 'Users') }}</div>
+          <strong class="metric-value tabular">{{ nf.format(bizData.users) }}</strong>
+          <span>{{ nf.format(bizData.newUsers7Days) }} {{ copy('کاربر جدید در ۷ روز', 'new in 7 days') }}</span>
+          <span>{{ nf.format(bizData.buyers30Days) }} {{ copy('خریدار در ۳۰ روز', 'buyers in 30 days') }}</span>
+        </NuxtLink>
+        <NuxtLink to="/vendors" class="card metric">
+          <div class="metric-caption"><Store :size="16" aria-hidden="true" />{{ copy('کسب‌وکارها', 'Vendors') }}</div>
+          <strong class="metric-value tabular">{{ nf.format(vendorTotal) }}</strong>
+          <span>{{ nf.format(vendorVisible) }} {{ copy('نمایان در سایت', 'visible on the site') }}</span>
+          <span>{{ nf.format(bizData.providers) }} {{ copy('ارائه‌دهنده', 'providers') }}</span>
+        </NuxtLink>
+        <div class="card metric">
+          <div class="metric-caption"><BarChart3 :size="16" aria-hidden="true" />{{ $t('فروش فروشگاه') }}</div>
+          <strong class="metric-value tabular">{{ nf.format(bizData.shop30Days.count) }}</strong>
+          <span>{{ copy('خرید در ۳۰ روز', 'purchases in 30 days') }}</span>
+          <span>{{ nf.format(bizData.shop30Days.amount) }} {{ $t('تومان') }}</span>
+        </div>
+        <div class="card metric">
+          <div class="metric-caption"><Activity :size="16" aria-hidden="true" />{{ copy('سبدهای رهاشده', 'Abandoned carts') }}</div>
+          <strong class="metric-value tabular">{{ nf.format(bizData.abandonedCarts7Days.count) }}</strong>
+          <span>{{ copy('سبد در ۷ روز', 'carts in 7 days') }}</span>
+          <span>{{ nf.format(bizData.abandonedCarts7Days.amount) }} {{ $t('تومان') }}</span>
+        </div>
       </div>
     </section>
 
-    <SalesDashboard v-if="sales" :data="sales" :example="example" />
-    <section v-else class="dash-section" aria-labelledby="sales-heading">
-      <header class="dash-section-head"><h2 id="sales-heading">عملکرد فروش پاستیل</h2></header>
-      <div class="dash-card unavailable">
-        <p v-if="salesState === 'loading'" role="status">در حال دریافت دادهٔ فروش…</p>
-        <template v-else>
-          <div><h3>گزارش فروش در دسترس نیست</h3><p>{{ salesMessage }}</p></div>
-          <button type="button" class="dash-button" @click="loadSales">تلاش دوباره</button>
-        </template>
+    <section class="overview-section" aria-labelledby="activity-heading">
+      <h3 id="activity-heading">{{ copy('فعالیت زنده', 'Live activity') }}</h3>
+      <div class="overview-grid">
+        <article class="card widget" aria-labelledby="live-heading">
+          <header class="widget-header">
+            <div>
+              <h4 id="live-heading">{{ copy('کاربران آنلاین', 'Online users') }}</h4>
+              <p v-if="snapshot">{{ copy('بازهٔ فعالیت', 'Activity window') }} · {{ nf.format(snapshot.windowSeconds / 60) }} {{ copy('دقیقه', 'min') }}</p>
+            </div>
+            <span class="live-status" :class="status" role="status"><i />{{ $t(statusText) }}</span>
+          </header>
+          <div class="live-totals">
+            <strong class="tabular">{{ snapshot ? nf.format(snapshot.onlineUsers) : '—' }}</strong>
+            <span v-if="snapshot">{{ nf.format(snapshot.signedInUsers) }} {{ copy('واردشده به حساب', 'signed in') }}</span>
+          </div>
+          <LiveSparkline v-if="history.length > 1" :values="history" />
+          <p v-else-if="status !== 'error'" class="widget-empty">{{ copy('در حال دریافت نمونه‌های فعالیت…', 'Collecting activity samples…') }}</p>
+          <p v-if="status === 'error'" class="live-error" role="alert">{{ $t('اتصال به API برقرار نشد:') }} {{ $t(message) }}</p>
+        </article>
+
+        <article class="card widget" aria-labelledby="pages-heading">
+          <header class="widget-header">
+            <div>
+              <h4 id="pages-heading">{{ $t('صفحه‌های فعلی') }}</h4>
+              <p>{{ copy('آخرین صفحهٔ دیده‌شده توسط هر کاربر', 'Last page seen by each user') }}</p>
+            </div>
+          </header>
+          <ul v-if="snapshot?.topPages.length" class="ranking">
+            <li v-for="entry in snapshot.topPages" :key="entry.path">
+              <div class="ranking-row">
+                <span :title="entry.path">{{ $t(pageTitle(entry.path)) }}</span>
+                <strong class="tabular">{{ nf.format(entry.users) }}</strong>
+              </div>
+              <div class="bar" aria-hidden="true"><i :style="{ inlineSize: (entry.users / maxUsers) * 100 + '%' }" /></div>
+            </li>
+          </ul>
+          <p v-else class="widget-empty">
+            {{ snapshot ? $t('هنوز صفحه‌ی فعالی دیده نشده.') : copy('دادهٔ زنده هنوز دریافت نشده است.', 'Live data has yet to arrive.') }}
+          </p>
+        </article>
       </div>
+    </section>
+
+    <section v-if="bizData" class="overview-grid" :aria-label="copy('جزئیات کسب‌وکار', 'Business details')">
+      <article class="card widget" aria-labelledby="sales-heading">
+        <header class="widget-header">
+          <div>
+            <h3 id="sales-heading">{{ copy('فروش و رزرو', 'Sales and bookings') }}</h3>
+            <p>{{ copy('۳۰ روز اخیر', 'Last 30 days') }}</p>
+          </div>
+        </header>
+        <div class="overview-table">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">{{ copy('نوع', 'Type') }}</th>
+                <th scope="col">{{ copy('تعداد', 'Count') }}</th>
+                <th scope="col">{{ copy('مبلغ (تومان)', 'Amount (toman)') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">{{ $t('فروش فروشگاه') }}</th>
+                <td>{{ nf.format(bizData.shop30Days.count) }}</td>
+                <td>{{ nf.format(bizData.shop30Days.amount) }}</td>
+              </tr>
+              <tr>
+                <th scope="row">{{ copy('رزرو', 'Bookings') }}</th>
+                <td>{{ nf.format(bizData.reserves30Days.count) }}</td>
+                <td>{{ nf.format(bizData.reserves30Days.amount) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="card widget" aria-labelledby="vendors-heading">
+        <header class="widget-header">
+          <div>
+            <h3 id="vendors-heading">{{ copy('نمایانی کسب‌وکارها', 'Vendor visibility') }}</h3>
+            <p>{{ copy('تعداد نمایان در سایت از کل هر گروه', 'Visible vendors out of each category total') }}</p>
+          </div>
+        </header>
+        <ul v-if="bizData.vendors.length" class="ranking">
+          <li v-for="entry in bizData.vendors" :key="entry.kind">
+            <div class="ranking-row">
+              <span>{{ $t(KIND_LABEL[entry.kind]) }}</span>
+              <strong class="tabular">{{ nf.format(entry.visible) }} {{ copy('از', 'of') }} {{ nf.format(entry.total) }}</strong>
+            </div>
+            <div class="bar" aria-hidden="true"><i :style="{ inlineSize: (entry.total ? (entry.visible / entry.total) * 100 : 0) + '%' }" /></div>
+          </li>
+        </ul>
+        <p v-else class="widget-empty">{{ copy('کسب‌وکاری ثبت نشده است.', 'No vendors recorded.') }}</p>
+      </article>
     </section>
   </div>
 </template>
 
 <script setup lang="ts">
-import { FlaskConical, Route } from 'lucide-vue-next'
-import { dashboardBehaviorSample, dashboardSalesSample } from '~/data/dashboard-sample'
-import type { ProductAnalytics, SalesReport } from '~/utils/dashboard'
+import { Activity, BarChart3, LayoutDashboard, Store, TableProperties, Users } from 'lucide-vue-next'
+import { KIND_LABEL, type Overview } from '~/composables/useBusiness'
+import { pageTitle } from '~/utils/pageTitle'
 
 definePageMeta({ title: 'نمای کلی' })
-type DataState = 'loading' | 'ready' | 'error'
-const route = useRoute()
-const example = computed(() => route.query.sample === '1')
-const hours = ref(24)
-const behavior = shallowRef<ProductAnalytics>()
-const sales = shallowRef<SalesReport>()
-const behaviorState = ref<DataState>('loading')
-const salesState = ref<DataState>('loading')
-const behaviorMessage = ref('')
-const salesMessage = ref('')
-let behaviorRequest: AbortController | undefined
-let salesRequest: AbortController | undefined
 
-const statusLabel = (state: DataState) => ({ loading: 'در حال بررسی', ready: 'متصل', error: 'در دسترس نیست' })[state]
-function errorInfo(error: unknown) {
-  const failure = error as { statusCode?: number; statusMessage?: string; data?: { statusMessage?: string } }
-  return { code: failure.data?.statusMessage ?? failure.statusMessage, status: failure.statusCode }
-}
-
-async function loadBehavior() {
-  behaviorRequest?.abort()
-  if (example.value) {
-    behavior.value = dashboardBehaviorSample
-    behaviorState.value = 'ready'
-    return
-  }
-  const request = new AbortController()
-  behaviorRequest = request
-  behavior.value = undefined
-  behaviorState.value = 'loading'
-  try {
-    const data = await $fetch<ProductAnalytics>('/api/product-analytics', { query: { hours: hours.value }, signal: request.signal })
-    if (!request.signal.aborted) {
-      behavior.value = data
-      behaviorState.value = 'ready'
-    }
-  } catch (error) {
-    if (request.signal.aborted) return
-    const { code, status } = errorInfo(error)
-    behaviorMessage.value = code === 'journey_event_limit'
-      ? 'حجم رویدادها از سقف گزارش بیشتر است. بازهٔ کوتاه‌تر را امتحان کن.'
-      : status === 401 ? 'کلید خواندن پروژه پذیرفته نشد.'
-        : status === 404 ? 'API متصل هنوز گزارش رفتار را ارائه نمی‌دهد.'
-          : 'کنسول نتوانست از API رویدادها داده بگیرد. وضعیت API و ClickHouse را بررسی کن.'
-    behaviorState.value = 'error'
-  }
-}
-
-async function loadSales() {
-  salesRequest?.abort()
-  if (example.value) {
-    sales.value = dashboardSalesSample
-    salesState.value = 'ready'
-    return
-  }
-  const request = new AbortController()
-  salesRequest = request
-  sales.value = undefined
-  salesState.value = 'loading'
-  try {
-    const data = await $fetch<SalesReport>('/api/business/sales', { signal: request.signal })
-    if (!request.signal.aborted) {
-      sales.value = data
-      salesState.value = 'ready'
-    }
-  } catch (error) {
-    if (request.signal.aborted) return
-    const { code, status } = errorInfo(error)
-    salesMessage.value = code === 'business_not_connected' ? 'اتصال فقط‌خواندنی پایگاه‌دادهٔ پاستیل هنوز تنظیم نشده است.'
-      : status === 401 ? 'کلید خواندن پروژه پذیرفته نشد.'
-        : status === 404 ? 'API متصل هنوز گزارش فروش را ارائه نمی‌دهد.'
-          : 'کنسول نتوانست دادهٔ فروش را از API پاستیل بگیرد.'
-    salesState.value = 'error'
-  }
-}
-
-function load() {
-  void loadBehavior()
-  void loadSales()
-}
-onMounted(load)
-watch(example, load)
-watch(hours, loadBehavior)
-onBeforeUnmount(() => {
-  behaviorRequest?.abort()
-  salesRequest?.abort()
-})
+const ui = useLocale()
+const nf = ui.numberFormatter()
+const copy = (fa: string, en: string) => ui.language.value === 'fa' ? fa : en
+const { data: bizData, state: bizState, reload: bizReload } = useBusiness<Overview>('overview')
+const vendorTotal = computed(() => bizData.value?.vendors.reduce((n, v) => n + v.total, 0) ?? 0)
+const vendorVisible = computed(() => bizData.value?.vendors.reduce((n, v) => n + v.visible, 0) ?? 0)
+const { snapshot, status, message, history } = useLive()
+const maxUsers = computed(() => Math.max(1, ...(snapshot.value?.topPages.map(page => page.users) ?? [])))
+const statusText = computed(() => ({ live: 'زنده', connecting: 'در حال اتصال…', error: 'قطع شد' })[status.value])
 </script>
 
-<style>
-.dashboard { --dashboard-border: #29303c; --dashboard-surface: #151923; --dashboard-muted: #aeb8c7; --dashboard-accent: #ffad65; display: grid; gap: 20px; max-inline-size: 1450px; margin-inline: auto; min-inline-size: 0; }
-.dashboard-intro, .dash-section-head, .dash-head, .dash-status, .dash-actions { display: flex; align-items: center; gap: 10px; }
-.dashboard-intro, .dash-section-head { justify-content: space-between; flex-wrap: wrap; }
-.dashboard-intro h2 { font-size: clamp(1.7rem, 3vw, 2.45rem); line-height: 1.15; margin-block-end: 6px; }
-.dashboard-intro p, .dash-section-head p, .dash-head p, .unavailable p { font-size: .83rem; color: var(--dashboard-muted); line-height: 1.6; margin-block-start: 4px; }
-.dash-actions, .dash-status { flex-wrap: wrap; }
-.dash-button, .dash-input { min-block-size: var(--target); padding: 6px 11px; border: 1px solid var(--dashboard-border); border-radius: 9px; background: #1d2430; color: var(--label); font: inherit; font-size: .8rem; }
-.dash-button { display: inline-flex; gap: 6px; align-items: center; font-weight: 750; }
-.dash-button:hover { border-color: var(--dashboard-accent); }
-.dash-button.primary { background: var(--dashboard-accent); color: #141414; }
-.dash-status { padding: 9px 12px; border-block: 1px solid var(--dashboard-border); font-size: .78rem; color: var(--dashboard-muted); }
-.dash-status.sample { color: #ffd1ab; background: #2a1e18; border-color: #664830; border-radius: 8px; }
-.dash-status > span { display: inline-flex; align-items: center; gap: 7px; padding-inline-end: 12px; }
-.dash-status i { border-radius: 50%; inline-size: 7px; block-size: 7px; background: #e2be79; }
-.dash-status i[data-state='ready'] { background: #61d8b8; }
-.dash-status i[data-state='error'] { background: #e48a79; }
-.dash-section { display: grid; min-inline-size: 0; gap: 12px; }
-.dash-section-head h2 { font-size: 1.23rem; }
-.dash-section-head label { color: var(--dashboard-muted); font-size: .78rem; display: flex; align-items: center; gap: 8px; }
-.dash-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px; }
-.dash-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.dash-card { background: var(--dashboard-surface); border: 1px solid var(--dashboard-border); border-radius: 12px; min-inline-size: 0; }
-.dash-head { justify-content: space-between; flex-wrap: wrap; align-items: start; padding: 13px 15px 9px; }
-.dash-head h3, .unavailable h3 { font-size: .94rem; }
-.dash-head a { display: inline-flex; align-items: center; gap: 4px; color: var(--dashboard-accent); font-size: .78rem; min-block-size: 34px; }
-.dash-note { padding: 7px 15px 10px; color: var(--dashboard-muted); font-size: .77rem; line-height: 1.55; }
-.dash-note:empty { display: none; }
-.dash-bar { block-size: 7px; overflow: hidden; border-radius: 4px; background: #273144; }
-.dash-bar i { display: block; block-size: 100%; background: #eaae79; }
-.dash-details summary { padding: 10px 15px; color: var(--dashboard-muted); cursor: pointer; font-size: .78rem; }
-.dash-table-wrap { overflow: auto; padding: 0 12px; }
-.dash-table { border-collapse: collapse; inline-size: 100%; font-size: .8rem; }
-.dash-table :is(th,td) { text-align: start; padding: 9px; white-space: nowrap; border-block-end: 1px solid var(--dashboard-border); }
-.dash-table thead th { background: #1f2836; color: #d3dae7; }
-.unavailable { padding: 16px; display: flex; gap: 10px; align-items: center; justify-content: space-between; }
-@media (max-width: 860px) { .dash-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 480px) { .dash-section-head, .unavailable { align-items: start; flex-wrap: wrap; } .dash-table-wrap { padding: 0 8px; } }
+<style scoped>
+.overview { max-inline-size: 1440px; margin-inline: auto; display: grid; gap: 24px; }
+.overview-header, .overview-actions, .widget-header, .metric-caption, .ranking-row, .live-totals {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.overview-header, .widget-header, .ranking-row { justify-content: space-between; }
+.overview-header, .overview-actions, .widget-header { flex-wrap: wrap; }
+.overview-header { padding-block-end: 16px; border-block-end: 1px solid var(--separator); }
+.overview-header h2 { font-size: var(--t-large-title); line-height: 1.4; font-weight: 650; }
+.overview-header p, .widget-header p { margin-block-start: 4px; font-size: var(--t-footnote); color: var(--label-2); }
+.overview-header strong { color: var(--tint-text); }
+.overview-actions a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 44px;
+  padding-inline: 12px;
+  border: 1px solid var(--separator);
+  border-radius: 9px;
+  background: var(--surface-1);
+  color: var(--label);
+  font-size: var(--t-footnote);
+}
+.overview a:hover { border-color: var(--tint); }
+.overview a:focus-visible { outline: 2px solid var(--tint); outline-offset: 3px; }
+.overview-section { display: grid; gap: 12px; }
+.overview-section > h3 { font-size: var(--t-headline); font-weight: 600; }
+.overview-grid, .overview-metrics { display: grid; gap: 14px; }
+.overview-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+.overview-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.metric, .widget { min-inline-size: 0; padding: clamp(14px, 2vw, 22px); border-radius: 14px; background: var(--surface-1); }
+.metric { display: grid; align-content: start; gap: 5px; color: var(--label); font-size: var(--t-footnote); }
+.metric > span { color: var(--label-2); }
+.metric-caption { line-height: 1.55; color: var(--label-2); }
+.metric-caption svg { flex-shrink: 0; color: var(--tint-text); }
+.metric-value, .live-totals strong { font-size: clamp(1.65rem, 2.5vw, 2.25rem); font-weight: 650; line-height: 1.4; }
+.widget { display: flex; flex-direction: column; gap: 14px; }
+.widget-header { align-items: flex-start; padding-block-end: 12px; border-block-end: 1px solid var(--separator-soft); }
+.widget-header :is(h3, h4) { font-size: var(--t-headline); font-weight: 600; }
+.live-totals { align-items: baseline; flex-wrap: wrap; }
+.live-totals span, .widget-empty { font-size: var(--t-footnote); color: var(--label-2); }
+.live-status { display: inline-flex; align-items: center; gap: 7px; color: var(--label-2); font-size: var(--t-footnote); }
+.live-status i { inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--warn); }
+.live-status.live { color: var(--ok); }
+.live-status.live i { background: var(--ok); }
+.live-status.error i { background: var(--bad); }
+.live-error { color: #ff9b94; font-size: var(--t-subhead); overflow-wrap: anywhere; }
+.widget-empty { display: grid; place-items: center; min-block-size: 78px; text-align: center; }
+.ranking { display: grid; align-content: start; gap: 11px; list-style: none; margin: 0; padding: 0; }
+.ranking-row { font-size: var(--t-footnote); }
+.ranking-row span { overflow-wrap: anywhere; }
+.ranking-row strong { white-space: nowrap; font-weight: 600; }
+.bar { block-size: 5px; margin-block-start: 6px; border-radius: var(--r-pill); background: var(--surface-3); }
+.bar i { display: block; block-size: 100%; border-radius: inherit; background: var(--tint); }
+.overview-table { overflow-x: auto; }
+.overview-table table { inline-size: 100%; border-collapse: collapse; font-size: var(--t-footnote); }
+.overview-table :is(th, td) { padding: 10px 7px; border-block-end: 1px solid var(--separator-soft); text-align: start; }
+.overview-table :is(td, thead th:nth-child(n+2)) { text-align: end; white-space: nowrap; }
+.overview-table td { font-variant-numeric: tabular-nums; }
+.overview-table th { font-weight: 600; }
+.overview-table thead th { color: var(--label-2); }
+@media (max-width: 1080px) { .overview-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 820px) { .overview-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 400px) { .overview-metrics { grid-template-columns: minmax(0, 1fr); } }
 </style>

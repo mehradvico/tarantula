@@ -1,19 +1,7 @@
-const KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'utm_id'] as const;
-const publicLabel = /^[\p{L}\p{N} _./+\-]+$/u;
-const longNumber = /\p{Nd}{6,}/u;
-
-/** Keeps public campaign labels, without copying unrelated URL fields into the event. */
-export function campaignProperties(href: string): Record<string, string> {
-  let url: URL;
-  try {
-    url = new URL(href);
-  } catch {
-    return {};
-  }
-  const tags: Record<string, string> = {};
-  for (const key of KEYS) {
-    const value = url.searchParams.get(key)?.trim() ?? '';
-    if (value.length <= 100 && publicLabel.test(value) && !longNumber.test(value)) tags[key] = value;
-  }
-  return tags.utm_source ? tags : {};
+/** Explicit public campaign labels only. Never send arbitrary query parameters. */
+export function campaignProperties(href:string):Record<string,string>|null{
+ let url:URL;try{url=new URL(href)}catch{return null}
+ const read=(name:string)=>{const value=url.searchParams.get(name)?.trim()??'';return value.length<=120&&/^[\p{L}\p{N} _./+-]*$/u.test(value)&&!/[\d۰-۹٠-٩]{6,}/u.test(value)?value:''}
+ const source=read('utm_source');if(!source)return null
+ return {utm_source:source,utm_medium:read('utm_medium'),utm_campaign:read('utm_campaign'),utm_content:read('utm_content'),utm_term:read('utm_term'),...(read('utm_id')?{utm_id:read('utm_id')}:{})}
 }

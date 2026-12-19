@@ -1,4 +1,5 @@
 using System.Text;
+using System.Security.Cryptography;
 using System.Text.Json;
 using Tarantula.Application.Abstractions;
 using Tarantula.Application.Common;
@@ -45,6 +46,7 @@ public sealed class IngestEventsHandler(
 
         var receivedAt = clock.GetUtcNow();
         var accepted = new List<TrackedEvent>(command.Events.Count);
+        var acceptedIds = new HashSet<Guid>();
         var rejected = new List<RejectedEvent>();
         var dropped = 0;
 
@@ -64,7 +66,19 @@ public sealed class IngestEventsHandler(
                 continue;
             }
 
-            accepted.Add(clean);
+
+            if(DiagnosticSanitizer.IsDiagnostic(clean.Name.Value))
+            {
+                if(clean.Consent is not (ConsentLevel.Analytics or ConsentLevel.Full)){dropped++;continue;}
+                clean=DiagnosticSanitizer.Sanitize(clean);
+                if(clean is null){rejected.Add(new RejectedEvent(i,"invalid_diagnostic"));continue;}
+            }
+
+            clean=MarketingPaymentEventSanitizer.Sanitize(clean);
+            clean=GrowthEventSanitizer.Sanitize(clean);
+            if(clean is null){dropped++;continue;}
+            if (acceptedIds.Add(clean.Id)) accepted.Add(clean);
+            else dropped++;
         }
 
         if (accepted.Count > 0)
@@ -82,6 +96,10 @@ public sealed class IngestEventsHandler(
         {
             return (null, "invalid_name");
         }
+
+        if (incoming.EventId is not null && (incoming.EventId.Length is < 8 or > 80
+            || incoming.EventId.Any(character => !char.IsAsciiLetterOrDigit(character) && character is not ('_' or '-'))))
+            return (null, "invalid_event_id");
 
         if (!IsValidId(incoming.AnonymousId, IngestLimits.MaxIdLength))
         {
@@ -118,7 +136,10 @@ public sealed class IngestEventsHandler(
 
         var tracked = new TrackedEvent
         {
-            Id = Guid.CreateVersion7(),
+            // Retry deliveries retain one project/session-scoped identity. Legacy SDKs remain compatible.
+            // MergeTree may retain physical retry rows; readers must count unique ids.
+            Id = incoming.EventId is null ? Guid.CreateVersion7() : new Guid(SHA256.HashData(
+                Encoding.UTF8.GetBytes(System.Text.Json.JsonSerializer.Serialize(new[] {projectId,incoming.AnonymousId,incoming.SessionId,incoming.EventId}))).AsSpan(0,16)),
             ProjectId = projectId,
             Name = name,
             OccurredAt = occurredAt,
@@ -173,3 +194,4 @@ public sealed class IngestEventsHandler(
         }
     }
 }
+

@@ -5,7 +5,7 @@ export default defineNuxtConfig({
   ssr: false,
   devtools: { enabled: false },
 
-  css: ['~/assets/css/tokens.css', '~/assets/css/base.css', '~/assets/css/data-tools.css'],
+  css: ['~/assets/css/tokens.css', '~/assets/css/base.css', '~/assets/css/workspace.css', '~/assets/css/data-tools.css'],
 
   app: {
     head: {
@@ -29,18 +29,38 @@ export default defineNuxtConfig({
 
   runtimeConfig: {
     // Server only (never sent to the browser). Override with NUXT_API_BASE / NUXT_READ_KEY.
-    apiBase: 'http://127.0.0.1:5080',
+    apiBase: 'http://localhost:5080',
+    // Pastil's account API, used to check admins' credentials (see server/utils/pastilAuth.ts). NUXT_PASTIL_API
+    pastilApi: 'https://api.pastil.pet',
+    pastilPanelUrl: 'https://panel.pastil.pet',
+    ssoPublicOrigin: 'https://t.pastil.pet',
+    // HMAC key of the console session cookie, at least 32 characters. NUXT_SESSION_SECRET (required in production)
+    sessionSecret: '',
     readKey: 'rk_dev_local_only_secret',
+    projectId: 'pastil',
+    // Separate private key for app-user identity management; never reuse read/write keys.
+    appAuthAdminKey: '',
+    goalsFile: './.data/goals.json',
+    vendorLinksFile: './.data/vendor-links.json',
+    audiencesFile: './.data/audiences.json',
+    reportsFile: './.data/reports.json',
+    dashboardsFile: './.data/dashboards.json',
+    growthFile: './.data/growth.json',
+    alertsFile: './.data/alerts.json',
+    connectionsFile: './.data/sql-connections.json',
+    sqlQueriesFile: './.data/sql-queries.json',
+    connectorSecret: '',
     adminOrigin: '',
     localPreview: false,
     workspaceFile: '',
+    clientOrigins: 'https://app.pastil.pet,https://pastil.pet',
     public: {
       metabaseUrl: '',
       // The write key is public by design: it only allows sending events.
       writeKey: 'tk_dev_local_only',
       collectUrl: 'http://localhost:5080',
-      // The SDK build stages the browser bundle in console/public/sdk.
-      sdkUrl: '/sdk/tarantula.min.js',
+      // Where the built SDK is served from (the console serves it from /sdk in development).
+      sdkUrl: 'http://localhost:3100/sdk/tarantula.min.js',
     },
   },
 

@@ -73,7 +73,8 @@ try {
     $candidates = @(& $git -C $root -c core.quotepath=false ls-files --cached --others --exclude-standard)
     if ($LASTEXITCODE -ne 0) { throw 'Git could not enumerate the Tarantula workspace.' }
     $buildFiles = @('.dockerignore', '.gitignore', 'Directory.Build.props', 'Dockerfile', 'Tarantula.sln', 'Upload-Tarantula.bat',
-        'console/Dockerfile', 'console/Dockerfile.dockerignore', 'deploy/.env.prod.example')
+        'console/Dockerfile', 'console/Dockerfile.dockerignore',
+        'console/Dockerfile.compose', 'console/Dockerfile.compose.dockerignore', 'deploy/.env.prod.example')
     $safeExtensions = '\.(?:cs|csproj|props|targets|json|md|ts|js|mjs|cjs|vue|css|html|xml|png|jpe?g|svg|ico|webp|webmanifest|sql|ya?ml|conf|example|ps1|bat|txt)$'
     $excluded = '(^|/)(?:\.[^/]+|node_modules|bin|obj|dist|backups?|secrets?)(/|$)|(?:credentials?|service[-_]?account|private[-_]?key)\.|(^|/)appsettings\.[^/]+\.json$'
     $paths = [System.Collections.Generic.List[string]]::new()
@@ -95,6 +96,7 @@ try {
     }
 
     foreach ($required in @('.dockerignore', 'Dockerfile', 'Directory.Build.props', 'console/Dockerfile', 'console/Dockerfile.dockerignore',
+        'console/Dockerfile.compose', 'console/Dockerfile.compose.dockerignore',
         'console/package-lock.json', 'deploy/docker-compose.prod.yml', 'deploy/docker-compose.console.yml', 'sdk/web/build.mjs',
         'src/Tarantula.Ingest.Api/Program.cs')) {
         if ($required -notin $paths) { throw "Release file missing: $required" }

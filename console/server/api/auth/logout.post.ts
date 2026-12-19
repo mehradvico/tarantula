@@ -1,7 +1,8 @@
-import { adminAction, clearAdmin } from '../../utils/adminSession'
+import { assertSameOrigin } from '../../utils/origin'
+import { clearSession } from '../../utils/session'
 
-export default defineEventHandler(event => {
-  adminAction(event)
-  clearAdmin(event)
+export default defineEventHandler((event) => {
+  assertSameOrigin(event)
+  clearSession(event)
   return { ok: true }
 })

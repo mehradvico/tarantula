@@ -5,7 +5,7 @@
       <NuxtLink class="workspace-button" :to="{ path: '/reports/explore', query: { report: report.id } }">جزئیات</NuxtLink>
     </header>
     <BusinessState v-if="state !== 'ready'" :state="state" @retry="load" />
-    <ReportChart v-else-if="analysis.group && analysis.view !== 'table' && groups.length" :groups="chartGroups" :label="metric.label" :view="analysis.view" />
+    <TeamReportChart v-else-if="analysis.group && analysis.view !== 'table' && groups.length" :groups="chartGroups" :label="metric.label" :view="analysis.view" />
     <AnalysisTable v-else :rows="rows" :fields="fields" />
   </article>
 </template>

@@ -1,0 +1,17 @@
+{
+  "checkedAtUtc": "2026-11-22T02:28:17.970481+00:00",
+  "publicBase": "https://t.pastil.pet",
+  "routes": {
+    "/dashboards": 200,
+    "/reports/explore": 200
+  },
+  "unauthenticatedData": {
+    "/api/reports/catalog": 401,
+    "/api/dashboards": 401
+  },
+  "assetFilesChecked": 12,
+  "routesFoundInPublishedJs": [
+    "/dashboards",
+    "/reports/explore"
+  ]
+}

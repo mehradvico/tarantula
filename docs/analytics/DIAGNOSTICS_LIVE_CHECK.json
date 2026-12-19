@@ -1,0 +1,24 @@
+{
+  "checkedAtUtc": "2026-11-22T02:57:03.494672+00:00",
+  "syntheticProductionEventsCreated": false,
+  "checks": [
+    {
+      "kind": "errors",
+      "status": 200,
+      "events": 0,
+      "users": 0,
+      "groups": 0,
+      "truncated": false,
+      "cacheControl": "no-store"
+    },
+    {
+      "kind": "performance",
+      "status": 200,
+      "events": 0,
+      "users": 0,
+      "groups": 0,
+      "truncated": false,
+      "cacheControl": "no-store"
+    }
+  ]
+}

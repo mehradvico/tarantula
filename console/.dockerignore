@@ -1,0 +1,8 @@
+node_modules
+.nuxt
+.output
+.data
+.dev-*.log
+.env*
+scripts
+Dockerfile

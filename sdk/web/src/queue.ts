@@ -10,6 +10,7 @@ export interface QueueOptions {
 /** Buffers events and sends them in batches. A failed batch goes back to the front and is retried later. */
 export class EventQueue {
   private buffer: WireEvent[] = [];
+  private generation = 0;
   private flushing: Promise<void> | null = null;
   private readonly maxQueueSize: number;
 
@@ -30,6 +31,7 @@ export class EventQueue {
   }
 
   clear(): void {
+    this.generation++;
     this.buffer = [];
   }
 
@@ -52,6 +54,7 @@ export class EventQueue {
 
   private async drain(unloading: boolean): Promise<void> {
     while (this.buffer.length > 0) {
+      const generation = this.generation;
       const batch = this.buffer.splice(0, this.options.maxBatchSize);
       let done = false;
       try {
@@ -60,6 +63,8 @@ export class EventQueue {
         done = false;
       }
       if (!done) {
+        // A consent downgrade may clear the queue while a send is in flight. Never resurrect that batch.
+        if (generation !== this.generation) return;
         this.buffer.unshift(...batch);
         if (this.buffer.length > this.maxQueueSize) this.buffer.length = this.maxQueueSize;
         return;

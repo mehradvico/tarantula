@@ -2,7 +2,7 @@
   <div ref="root" class="pop">
     <slot name="trigger" :open="open" :toggle="toggle" />
     <Transition name="pop">
-      <div v-if="open" class="pop-panel glass glass-strong" :class="[`align-${align}`]" role="dialog" :aria-label="label">
+      <div v-if="open" class="pop-panel glass glass-strong" :class="[`align-${align}`]" role="dialog" :aria-label="$t(label)">
         <slot :close="close" />
       </div>
     </Transition>

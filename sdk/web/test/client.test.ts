@@ -132,3 +132,21 @@ describe('sessions', () => {
     expect(new SessionManager(store, () => 0).touch()).toMatch(/^s_/);
   });
 });
+
+describe('diagnostic wire minimization',()=>{
+ it('diagnostics never attach full-consent personal fields or raw error content',async()=>{
+  const {client,sent}=setup('full');client.identify('user-private','vendor-private');client.track('$error',{error_type:'TypeError',script_path:'/app.js?token=SECRET',line:1,column:2,app_version:'2.0',error_message:'SECRET user@example.test',stack:'raw SECRET'});await client.flush();
+  expect(sent).toHaveLength(1);expect(sent[0]?.userId).toBeUndefined();expect(sent[0]?.vendorId).toBeUndefined();expect(sent[0]?.url).toBeUndefined();expect(sent[0]?.referrer).toBeUndefined();expect(JSON.stringify(sent)).not.toContain('SECRET');
+ });
+ it('diagnostics cannot be sent under anonymous consent even by manual track calls',async()=>{
+  const {client,sent}=setup('anonymous');client.track('$error',{line:1,column:0});client.track('$performance',{metric:'ttfb',value:1});await client.flush();expect(sent).toHaveLength(0);
+ });
+});
+
+it('downgrading consent drops queued diagnostics instead of sending their previous consent',async()=>{
+ const {client,sent}=setup('analytics');client.track('$error',{line:1,column:0});client.setConsent('anonymous');await client.flush();expect(sent).toHaveLength(0);
+});
+it('a failed in-flight batch cannot resurrect revoked events after a queue clear',async()=>{
+ let release:((value:boolean)=>void)|undefined,calls=0;const client=new TarantulaClient({store:memoryStore(),now:()=>1700000000000,initialConsent:'analytics',sender:async()=>{calls++;return new Promise<boolean>(resolve=>{release=resolve})}});
+ client.track('$error',{line:1,column:0});const inFlight=client.flush();client.setConsent('anonymous');release!(false);await inFlight;expect(client.pending).toBe(0);expect(calls).toBe(1);
+});

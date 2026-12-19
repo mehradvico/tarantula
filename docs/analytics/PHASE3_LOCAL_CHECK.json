@@ -1,0 +1,35 @@
+{
+  "checkedAtUtc": "2026-11-21T23:54:12.969940+00:00",
+  "checks": [
+    {
+      "dataset": "daily",
+      "status": 200,
+      "rows": 8,
+      "sourceLimited": false
+    },
+    {
+      "dataset": "event_types",
+      "status": 200,
+      "rows": 9,
+      "sourceLimited": true
+    },
+    {
+      "dataset": "pages",
+      "status": 200,
+      "rows": 30,
+      "sourceLimited": true
+    },
+    {
+      "dataset": "products",
+      "status": 200,
+      "rows": 3,
+      "sourceLimited": false
+    },
+    {
+      "dataset": "services",
+      "status": 200,
+      "rows": 7,
+      "sourceLimited": false
+    }
+  ]
+}

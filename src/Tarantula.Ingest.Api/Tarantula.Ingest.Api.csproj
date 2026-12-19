@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+<Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
     <!-- Local secrets (the Pastil read-only connection string) live in user secrets, outside the repository. -->
     <UserSecretsId>tarantula-ingest-api</UserSecretsId>
@@ -6,6 +6,8 @@
     <InvariantGlobalization>false</InvariantGlobalization>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="9.0.19" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="9.0.19" />
     <ProjectReference Include="..\Tarantula.Application\Tarantula.Application.csproj" />
     <ProjectReference Include="..\Tarantula.Infrastructure\Tarantula.Infrastructure.csproj" />
   </ItemGroup>

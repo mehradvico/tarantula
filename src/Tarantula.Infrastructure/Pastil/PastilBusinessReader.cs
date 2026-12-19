@@ -18,17 +18,21 @@ public sealed class PastilOptions
     public string? ConnectionString { get; set; }
 
     public int CommandTimeoutSeconds { get; set; } = 20;
+
+    /// <summary>Off until the owner certifies lifetime supported-payment/legacy/wallet history coverage. No automatic enablement.</summary>
+    public bool MarketingHistoryCoverageVerified { get; set; }
+
 }
 
 /// <summary>
-/// Reads Pastil's business data through the PII-free views of the <c>tarantula</c> schema. The login behind the connection
-/// string can only SELECT those views, so even a bug here cannot read personal data or change anything.
+/// Reads the approved reporting views in the <c>tarantula</c> schema with a SELECT-only login.
+/// Verbatim “Other” answers are served separately from the cached aggregate report.
 /// </summary>
-public sealed class PastilBusinessReader(IOptions<PastilOptions> options, TimeProvider clock) : IBusinessReader
+public sealed class PastilBusinessReader(IOptions<PastilOptions> options, TimeProvider clock) : IBusinessReader, IRegistrationOtherResponseReader
 {
     private const string PaidReserve = "IsCancel = 0 AND (PaidAt IS NOT NULL OR (VendorKind = 5 AND IsReserved = 1))";
 
-    private static readonly string[] SourceNames = ["Unspecified", "Clinic", "PetShop", "Acquaintances", "SocialMedia", "Other"];
+    private static readonly string[] SourceNames = ["Unspecified", "Clinic", "PetShop", "Acquaintances", "SocialMedia", "Other", "Groomer", "Coach", "Google"];
 
     private readonly PastilOptions _options = options.Value;
 
@@ -222,8 +226,12 @@ public sealed class PastilBusinessReader(IOptions<PastilOptions> options, TimePr
             r => (All: r.GetInt32(0), Repeat: r.GetInt32(1)), cancellationToken);
 
         var top = await ListAsync(connection,
-            $"SELECT TOP 20 UserId, n, CAST(spent AS bigint) FROM ({purchases}) AS b ORDER BY spent DESC",
-            r => new TopSpender(r.GetInt64(0), r.GetInt32(1), r.GetInt64(2)), cancellationToken);
+            $"""
+            SELECT TOP 20 b.UserId, COALESCE(u.DisplayName, N''), b.n, CAST(b.spent AS bigint)
+            FROM ({purchases}) AS b LEFT JOIN tarantula.Users AS u ON u.UserId = b.UserId
+            ORDER BY b.spent DESC
+            """,
+            r => new TopSpender(r.GetInt64(0), r.GetString(1), r.GetInt32(2), r.GetInt64(3)), cancellationToken);
 
         return new UsersReport(total, buyers.All, buyers.Repeat, signups, sources, top);
     }
@@ -268,6 +276,32 @@ public sealed class PastilBusinessReader(IOptions<PastilOptions> options, TimePr
                 r.IsDBNull(9) ? null : new DateTimeOffset(DateTime.SpecifyKind(r.GetDateTime(9), DateTimeKind.Utc)),
                 r.GetInt32(10),
                 r.GetInt64(11)), cancellationToken);
+    }
+
+    public async Task<RegistrationOtherResponsePage> ReadOtherResponsesAsync(long? before, CancellationToken cancellationToken)
+    {
+        const int pageSize = 25;
+        await using var connection = await OpenAsync(cancellationToken);
+        await using var command = Command(connection, """
+            SELECT TOP (@take) ResponseId, ResponseText FROM tarantula.RegistrationOtherResponses
+            WHERE @before IS NULL OR ResponseId < @before
+            ORDER BY ResponseId DESC
+            """);
+        command.Parameters.Add(new SqlParameter("@before", System.Data.SqlDbType.BigInt) { Value = (object?)before ?? DBNull.Value });
+        command.Parameters.Add(new SqlParameter("@take", System.Data.SqlDbType.Int) { Value = pageSize + 1 });
+        await using var rows = await command.ExecuteReaderAsync(cancellationToken);
+        var answers = new List<string>(pageSize);
+        long lastId = 0;
+        while (await rows.ReadAsync(cancellationToken))
+        {
+            if (answers.Count == pageSize)
+                return new(answers, lastId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+            lastId = rows.GetInt64(0);
+            answers.Add(rows.GetString(1));
+        }
+
+        return new(answers, null);
     }
 
     private async Task<SqlConnection> OpenAsync(CancellationToken cancellationToken)

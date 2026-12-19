@@ -1,0 +1,9 @@
+# Browser money coverage for linked receipt events
+
+The authenticated linked purchase/booking event intentionally contains a payment ID without copying server financial amounts into browser JavaScript. The legacy ecommerce reader used toFloat64OrZero on missing value properties, which would incorrectly turn those events into zero browser revenue.
+
+This bounded change makes EcommerceRevenue.PurchaseValue and RefundValue nullable and adds IncompletePurchaseFacts/IncompleteRefundFacts. Each currency group with any absent, malformed, negative or nonfinite amount or unknown currency has null for the affected monetary side. Valid numeric zero with a known three-letter currency remains zero. Sum overflow/nonfinite aggregates are also withheld. Currency names are normalized to uppercase and unsafe/unknown units grouped as (unspecified), never exposed as arbitrary free text. Internal zeros used only to sum known eligible rows are never presented as complete totals when a group has an incomplete fact.
+
+Existing item/cart/checkout/purchase/refund/session counts and product-unit queries are unchanged. VerifiedCommerce remains the separate read-only SQL report. The actual console analytics/ecommerce.vue monetary card currently reads only VerifiedCommerce.PurchaseValue/RefundValue, so no UI replacement or guessed financial value was added. Future consumers of the browser Revenue array must handle null as unknown, not coalesce it to zero. Browser facts remain unverified event observations; their totals must not replace the server ledger.
+
+Coverage tests are authored but were not executed. No build, compiler, test runner, server, database SQL or deployment was run. Owner acceptance must additionally exercise malformed JSON/numeric strings, missing amounts, negative/nonfinite values, missing/invalid currency, valid zero and mixed complete/incomplete purchase/refund groups in the deployed ClickHouse version.

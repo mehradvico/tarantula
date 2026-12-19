@@ -1,0 +1,21 @@
+{
+  "checkedAtUtc": "2026-11-22T02:50:32.351035+00:00",
+  "site": "https://pastil.pet",
+  "syntheticEventsCreated": false,
+  "status": 200,
+  "cspAllowsCollector": true,
+  "runtime": {
+    "enabled": true,
+    "diagnostics": true,
+    "analyticsConsent": true,
+    "version": "website.f66522e99989"
+  },
+  "assetsChecked": 12,
+  "diagnosticSdkAssets": [
+    {
+      "path": "/_nuxt/BcYoBzoJ.js",
+      "sha256": "9f99936312c02c83750d0ef91a13b3732cfbaddd2966816035036e6d2ef9d114",
+      "bytes": 79090
+    }
+  ]
+}

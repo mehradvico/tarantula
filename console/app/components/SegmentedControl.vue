@@ -1,5 +1,5 @@
 <template>
-  <div class="seg" role="radiogroup" :aria-label="label" :style="{ '--n': options.length, '--i': index }">
+  <div class="seg" role="radiogroup" :aria-label="$t(label)" :style="{ '--n': options.length, '--i': index }">
     <span class="thumb" aria-hidden="true" />
     <button
       v-for="o in options"
@@ -10,7 +10,7 @@
       :class="{ on: o.value === modelValue }"
       :aria-checked="o.value === modelValue"
       @click="emit('update:modelValue', o.value)"
-    >{{ o.label }}</button>
+    >{{ $t(o.label) }}</button>
   </div>
 </template>
 
@@ -29,9 +29,9 @@ const index = computed(() => Math.max(0, props.options.findIndex((o) => o.value 
   border-radius: calc(var(--r-md) - 3px);
   background: var(--surface-3);
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.4);
-  transform: translateX(calc(var(--i) * -100%));
+  transform: translateX(calc(var(--i) * var(--inline-step, -1) * 100%));
   transition: transform 0.35s var(--ease);
 }
-.opt { position: relative; z-index: 1; min-height: 38px; padding-inline: 12px; border-radius: calc(var(--r-md) - 3px); color: var(--label-2); font-size: var(--t-subhead); font-weight: 600; transition: color 0.2s ease; }
-.opt.on { color: var(--label); }
+.opt { position: relative; z-index: 1; min-height: 38px; padding-inline: 12px; border-radius: calc(var(--r-md) - 3px); color: var(--label-2); font-size: var(--t-subhead); font-weight: 400; transition: color 0.2s ease; }
+.opt.on { color: var(--label); font-weight: 600; }
 </style>

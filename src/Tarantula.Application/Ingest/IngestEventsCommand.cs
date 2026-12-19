@@ -24,7 +24,8 @@ public sealed record IncomingEvent(
     string? Url,
     string? Referrer,
     ConsentLevel Consent,
-    string? PropertiesJson);
+    string? PropertiesJson,
+    string? EventId = null);
 
 public sealed record IngestEventsCommand(
     string WriteKey,

@@ -35,7 +35,7 @@ export interface UsersReport {
   repeatBuyers: number
   signups30Days: { day: string; count: number }[]
   sources: { source: number; name: string; users: number }[]
-  topSpenders: { userId: number; purchases: number; spent: number }[]
+  topSpenders: { userId: number; name: string; purchases: number; spent: number }[]
 }
 
 export interface VendorRow {
@@ -79,8 +79,11 @@ export const SOURCE_LABEL: Record<string, string> = {
   Unspecified: 'نامشخص',
   Clinic: 'کلینیک',
   PetShop: 'پت‌شاپ',
-  Acquaintances: 'آشنایان',
+  Acquaintances: 'دوستان و آشنایان',
+  Groomer: 'آرایشگاه',
+  Coach: 'مربی',
   SocialMedia: 'شبکه‌های اجتماعی',
+  Google: 'گوگل',
   Other: 'سایر',
 }
 
@@ -89,7 +92,7 @@ export const SOURCE_LABEL: Record<string, string> = {
  * The data is somebody else's production system, so it is loaded once per visit, not polled.
  */
 export function useBusiness<T>(
-  section: 'overview' | 'users' | 'vendors' | 'sales',
+  section: 'overview' | 'users' | 'vendors' | 'sales' | 'registration-other-responses',
   query?: Ref<Record<string, string>> | Record<string, string>,
   sample?: T,
 ) {
@@ -118,7 +121,12 @@ export function useBusiness<T>(
         state.value = 'ready'
       }
     } catch (error) {
-      if (!request.signal.aborted) state.value = businessFailure(error)
+      if (request.signal.aborted) return
+      if ((error as { statusCode?: number }).statusCode === 401) {
+        await navigateTo('/login')
+        return
+      }
+      state.value = businessFailure(error)
     }
   }
 

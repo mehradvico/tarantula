@@ -138,6 +138,17 @@ public class BusinessHandlersTests
     }
 
     [Fact]
+    public async Task Only_active_identity_approved_vendors_are_reported()
+    {
+        var approved = Vendor(1);
+        var business = new FakeBusiness(true, approved, approved with { Id=2, Active=false },
+            approved with { Id=3, Approved=false }, approved with { Id=4, Approved=null });
+        var result = await new GetVendorsReportHandler(new FakeRegistry(), business)
+            .HandleAsync(new GetVendorsReportQuery("secret", null), default);
+        Assert.Equal(1, result.Value!.Total); Assert.Equal(1, Assert.Single(result.Value.Vendors).Facts.Id);
+    }
+
+    [Fact]
     public async Task Vendors_are_sorted_by_attention_then_sales_and_can_be_filtered_by_kind()
     {
         var business = new FakeBusiness(true,

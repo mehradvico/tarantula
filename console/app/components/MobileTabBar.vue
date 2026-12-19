@@ -1,18 +1,18 @@
 <template>
-  <nav class="tabbar glass" :class="{ compact }" aria-label="ناوبری سریع">
-    <NuxtLink to="/" class="tab" active-class="active" aria-label="نمای کلی"><LayoutDashboard :size="22" /><span>نمای کلی</span></NuxtLink>
-    <NuxtLink to="/explore" class="tab" active-class="active" aria-label="کاوش داده‌ها"><Database :size="22" /><span>کاوش</span></NuxtLink>
-    <NuxtLink to="/journey" class="tab" active-class="active" aria-label="مسیر کاربران"><Route :size="22" /><span>مسیر</span></NuxtLink>
-    <button type="button" class="tab" aria-label="منو" @click="emit('menu')"><Menu :size="22" /><span>منو</span></button>
+  <nav class="tabbar glass" :class="{ compact }" :aria-label="$t(&quot;ناوبری سریع&quot;)">
+    <NuxtLink :to="biContext.restricted.value?'/bi':'/'" class="tab" active-class="active"><LayoutDashboard :size="22" /><span>{{ $t("نمای کلی") }}</span></NuxtLink>
+    <button type="button" class="tab" @click="emit('search')"><Search :size="22" /><span>{{ $t("جستجو") }}</span></button>
+    <button type="button" class="tab" @click="emit('menu')"><Menu :size="22" /><span>{{ $t("منو") }}</span></button>
   </nav>
 </template>
 
 <script setup lang="ts">
-import { Database, LayoutDashboard, Menu, Route } from 'lucide-vue-next'
+import { LayoutDashboard, Menu, Search } from 'lucide-vue-next'
 
-const emit = defineEmits<{ menu: [] }>()
+const emit = defineEmits<{ menu: []; search: [] }>()
 
 // iOS 26 tab bars shrink while scrolling down to favour content, and expand again on scroll up.
+const biContext=useBiContext()
 const compact = ref(false)
 let last = 0
 function onScroll() {
@@ -41,8 +41,8 @@ onBeforeUnmount(() => window.removeEventListener('scroll', onScroll))
     transition: width 0.45s var(--ease), padding 0.45s var(--ease);
   }
   .tabbar.compact { width: 220px; }
-  .tab { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 54px; border-radius: var(--r-pill); color: var(--label-2); font-size: var(--t-caption); font-weight: 600; transition: background-color 0.2s ease, color 0.2s ease; }
-  .tab.active { background: var(--tint-fill-strong); color: var(--tint-text); }
+  .tab { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 54px; border-radius: var(--r-pill); color: var(--label-2); font-size: var(--t-caption); font-weight: 400; transition: background-color 0.2s ease, color 0.2s ease; }
+  .tab.active { background: var(--tint-fill-strong); color: var(--tint-text); font-weight: 600; }
   .tabbar.compact .tab { min-height: 46px; }
   .tabbar.compact .tab span { display: none; }
 }

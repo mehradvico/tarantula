@@ -1,6 +1,27 @@
 # راه‌اندازی Tarantula روی سرور و روشن‌کردن ردیابی webapp پاستیل
 
-وضعیت (۲۰۲۶-۱۱-۱۶): همه‌چیز آماده و روی ماشین محلی با کلیدهای آزمایشی امتحان شد (ساخت image، بالا آمدن ClickHouse + API، رد درخواست بدون کلید، خطای «پایگاه‌داده وصل نیست»، و امتناع از شروع با کلیدهای توسعه). **چیزی روی سرور واقعی اجرا نشده**: من به SSH سرور دسترسی ندارم، و `webapp` با اسکریپت خودتان (`Deploy-Webapp.ps1`، رمز SSH می‌خواهد) deploy می‌شود.
+وضعیت فعلی (۲۰۲۶-۱۱-۲۱): API و پنل فاز یک روی سرور واقعی در `/root/tarantula` منتشر شدند. چهار گزارش پایه و دادهٔ مالی فقط‌خواندنی پاسخ موفق دارند. ذخیرهٔ هدف‌ها روی volume پایدار `console-goals` است. پنل محلی `http://localhost:3001` از تونل SSH پورت `5081` به همان API سرور وصل است؛ برای ادامهٔ اتصال، پنجرهٔ SSH باید باز بماند. جزئیات تحویل و آزمون‌ها در [`PHASE1_METRICS_FA.md`](../analytics/PHASE1_METRICS_FA.md) است.
+
+در این انتشار از نشست SSH تعاملی PuTTY با connection sharing استفاده شد؛ رمز در پنجرهٔ خود SSH وارد شد و رمز ذخیره‌شدهٔ استقرار خوانده نشد. پیش از تعویض، imageهای `pre-phase1` و فایل Compose قبلی روی سرور برای بازگشت نگه داشته شدند. تنظیمات و نشست‌های پنل تولید حفظ شدند.
+
+## با Pastil Deploy (روش پیشنهادی بعد از اولین نصب)
+
+نسخهٔ جدید اپ، دو کارت مستقل **Tarantula API** و **Tarantula Panel** دارد. اولی `scripts/Deploy-Tarantula.ps1 -Service api` و دومی `-Service console` را اجرا می‌کند. آرشیوها به‌ترتیب `tarantula-api-only.tar.gz` و `tarantula-console-only.tar.gz` هستند و Skip Build هر کارت فقط از آرشیو همان سرویس استفاده می‌کند. استقرار پنل با `--no-deps console` انجام می‌شود؛ استقرار API پنل را انتخاب نمی‌کند. حالت ترکیبی فقط از CLI با `-Service all` یا بدون پارامتر سرویس در دسترس است.
+
+اسکریپت، ماژول امنیتی را از `$PSHOME` همان PowerShell بارگذاری می‌کند. این کار خطای تداخل type data بین Windows PowerShell 5.1 و مسیر ماژول‌های PowerShell 7 به‌ارث‌رسیده از برنامهٔ راه‌انداز را رفع می‌کند. پیام خطای قبلی «Stored credential could not be decrypted» ممکن بود ناشی از بارگذاری‌نشدن ماژول باشد، نه خرابی رمز ذخیره‌شده. آزمون `scripts/Test-SecurityModule.ps1` فقط یک مقدار آزمایشی را رمزگذاری می‌کند و رمز واقعی را نمی‌خواند.
+
+در تب Deploy دو کارت **Tarantula API** و **Tarantula Panel** وجود دارد؛ تب Git همچنان یک مخزن **Tarantula** دارد. آیکن کلید رمز مشترک SSH را رمزنگاری‌شده ذخیره می‌کند و همان‌جا متوقف می‌شود؛ Deploy هر کارت image همان سرویس را روی PC می‌سازد، آپلود می‌کند و کنترل سلامت مربوط به آن را انجام می‌دهد. اسکریپت: `scripts\Deploy-Tarantula.ps1` (تنظیم سرور در `scripts\.env.deploy`، git-ignored). `.env.prod` سرور را فقط اگر نباشد (یا با `-ForceEnv`) می‌فرستد و همیشه با LF. nginx و گواهی `t.pastil.pet` را دست نمی‌زند.
+
+## پنل روی t.pastil.pet با ورود ادمین‌های پاستیل
+
+- `https://t.pastil.pet` پنل را نشان می‌دهد و فقط `POST /v1/collect` برای بازدیدکننده‌ها عمومی است (nginx: `deploy/nginx.t.pastil.pet.conf`).
+- ورود: شماره‌ی موبایل ← (اگر حساب تأیید دومرحله‌ای دارد، کد پیامکی) + رمز، **همه را خود API پاستیل بررسی می‌کند** (`/api/Account/userrole`, `userdetail`, `otp`, `signin`, `PermissionMenu/Actions`). تارانتولا رمز یا توکن پاستیل را نگه نمی‌دارد: بعد از تأیید، توکن را `signout` می‌کند و فقط یک کوکی امضاشده‌ی ۱۲ ساعته (`tk_session`، httpOnly، SameSite=Strict) می‌دهد.
+- فقط کسی وارد می‌شود که نقشش مجوز ناحیه‌ی Admin دارد (یا ادمین اصلی است). ادمین اصلی همیشه کد پیامکی هم می‌خواهد (مثل خود پاستیل).
+- همه‌ی مسیرهای `/api/*` (به‌جز `/api/auth/*`) بدون نشست ۴۰۱ می‌دهند، از جمله جریان زنده؛ فقط صفحه‌ی ورود و فایل‌های ثابت عمومی‌اند.
+- محدودیت: ۱۲ تلاش در ۱۰ دقیقه برای هر IP، ۸ برای هر شماره، و ۳ پیامک در ۱۰ دقیقه برای هر شماره (علاوه بر محدودیت‌های خود پاستیل). رمز غلط ۵ بار در ۱۵ دقیقه حساب را در خود پاستیل موقتاً می‌بندد.
+- **اثر جانبی شناخته‌شده:** هر ورود به پاستیل نشست‌های هم‌نوع را می‌بندد. تارانتولا به‌عنوان «کلاینت» وارد می‌شود، پس نشست **وب‌اپ/اپ** همان ادمین بسته می‌شود و نشست **پنل پاستیل** باز می‌ماند. راه بی‌اثرتر (آینده): یک endpoint «بررسی رمز بدون صدور توکن» در بک‌اند پاستیل.
+- باطل‌کردن همه‌ی نشست‌ها: `CONSOLE_SESSION_SECRET` را در `.env.prod` سرور عوض کنید و `docker compose ... up -d`.
+- کلید امضا (`CONSOLE_SESSION_SECRET`) را `Deploy-Tarantula.ps1` اولین بار روی خود سرور می‌سازد.
 
 ## چه چیزی آماده است
 
@@ -61,3 +82,14 @@ NUXT_PUBLIC_TARANTULA_CONSENT=analytics
 
 ## بازگشت
 وب‌اپ: `NUXT_PUBLIC_TARANTULA_ENABLED=false` و deploy دوباره (یا برگرداندن `.output-backup-<stamp>` که اسکریپت می‌سازد). سرور: `docker compose -f docker-compose.prod.yml down` (داده‌ی ClickHouse در volume می‌ماند؛ `-v` آن را پاک می‌کند).
+
+
+## Panel base image registry
+
+A 403 while resolving docker.io/library/node:24-alpine occurs before application compilation. The console Dockerfile and both local/explicit remote deployment paths now default to the official Docker Node image on ECR Public: public.ecr.aws/docker/library/node:24-alpine. Node remains 24 Alpine; no global Docker settings, proxy or login is changed.
+
+Deploy-Tarantula.ps1 accepts -ConsoleNodeImage. It can also read TARANTULA_NODE_IMAGE from scripts/.env.deploy or the process environment. Only official ECR Public/Docker Hub Node 24 Alpine references, optionally pinned by sha256, are accepted. The Dockerfile accepts the equivalent NODE_IMAGE build argument. This does not automatically enable the optional remote build.
+
+No pull, build, test or deployment was performed for this change. Registry reachability on the user's Docker network remains to be confirmed by the next user-run panel deployment with Skip Build off. If ECR Public also fails, preserve its exact registry error; do not replace images with an untrusted mirror or disable TLS verification.
+
+Publisher reference: https://gallery.ecr.aws/docker/library/node

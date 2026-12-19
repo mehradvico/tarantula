@@ -1,0 +1,37 @@
+{
+  "checkedAtUtc": "2026-11-22T03:00:13.471443+00:00",
+  "base": "https://t.pastil.pet",
+  "productionRulesCreated": false,
+  "syntheticEventsCreated": false,
+  "pages": {
+    "/reports/explore": 200,
+    "/dashboards": 200,
+    "/growth/config": 200,
+    "/growth/alerts": 200,
+    "/monitoring": 200
+  },
+  "privateDataWithoutSession": {
+    "/api/reports/catalog": 401,
+    "/api/dashboards": 401,
+    "/api/growth/config": 401,
+    "/api/growth/alerts": 401,
+    "/api/diagnostics": 401
+  },
+  "publishedRoutesFound": [
+    "/reports/explore",
+    "/dashboards",
+    "/growth/config",
+    "/growth/alerts",
+    "/monitoring"
+  ],
+  "assetsChecked": 12,
+  "sdk": {
+    "status": 200,
+    "bytes": 19942,
+    "matchesCurrentBundle": true,
+    "hasDiagnostics": true
+  },
+  "localMonitoringStatus": 200,
+  "verificationNote": "All listed network checks completed. The optional console/.env inspection was unavailable because that file does not exist; the running process environment was not re-read.",
+  "localExistingPanelAndTunnelPreserved": true
+}

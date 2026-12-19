@@ -1,0 +1,68 @@
+<template>
+  <section class="readiness" aria-labelledby="marketing-readiness-heading">
+    <header><div><h3 id="marketing-readiness-heading">وضعیت داده و اتصال‌ها</h3><p>اگر شاخصی نامشخص است، ابتدا وضعیت منبع آن را اینجا بررسی کنید.</p></div><button type="button" :disabled="loading" @click="load">{{ loading ? 'در حال بررسی…' : 'بررسی دوباره وضعیت' }}</button></header>
+    <section class="sources" aria-labelledby="marketing-source-readiness-title"><h4 id="marketing-source-readiness-title">منابع گزارش شما</h4><p v-if="!report">برای تشخیص اتصال مالی و رویدادها، گزارش را با همین فیلتر دریافت کنید.</p><template v-else><p>ردیف مشاهده‌شده: {{ nf.format(report.details.sessions.length) }} نشست و {{ nf.format(report.details.conversions.length) }} پرداخت مجاز؛ شمارش مشاهده‌شده جای تأیید کامل‌بودن منبع را نمی‌گیرد.</p><article v-for="source in report.quality.sources" :key="source.id"><h4>{{ sourceNames[source.id] ?? source.id }} <strong :class="source.available ? 'ok' : 'error'">{{ source.available ? 'خواندن منبع موفق بود' : 'داده در دسترس نیست' }}</strong></h4><p>آخرین ردیف دریافت‌شده در بازه: {{ dateTime(source.lastUpdatedAt) }}</p><template v-if="!source.available || source.error"><p class="error">{{ marketingSourceDiagnostic(source).title }} <code v-if="marketingSourceDiagnostic(source).code" dir="ltr">{{ marketingSourceDiagnostic(source).code }}</code></p><p>{{ marketingSourceDiagnostic(source).action }}</p></template></article><p>فروش واقعی در گزارش قدیمی فروشگاهی می‌تواند موجود باشد، اما گزارش مارکتینگ به نمای قرارداد مالی، وضعیت پرداخت، بازپرداخت و اتصال نشست نیاز دارد. در دسترس نبودن این نما به معنی نبود فروش نیست.</p></template></section>
+    <details class="setup-disclosure"><summary>آماده‌سازی گزارش، هزینه، دسترسی و ارسال</summary><p class="setup-hint">این تنظیمات برای راه‌اندازی و مدیریت ابزارند. برای دیدن نتیجه کمپین‌ها به «گزارش عملکرد» بروید.</p>    <div class="setup-grid">
+      <article><h4>پنج گزارش آماده</h4><p v-if="!savedKnown">فهرست گزارش‌ها هنوز دریافت نشده است.</p><template v-else><p>{{ nf.format(readyBoards.size) }} از {{ nf.format(savedMarketingBoards.length) }} داشبورد ذخیره شده است.</p><ul><li v-for="board in savedMarketingBoards" :key="board"><span>{{ savedMarketingLabels[board] }}</span><strong :class="readyBoards.has(board) ? 'ok' : 'warn'">{{ readyBoards.has(board) ? 'ذخیره شده' : 'ذخیره نشده' }}</strong></li></ul></template><button type="button" :disabled="!savedKnown || initializing" @click="$emit('initialize')">{{ initializing ? 'در حال ثبت…' : 'ذخیره پنج گزارش با فیلتر فعلی' }}</button><a href="#marketing-saved-title">تنظیم نام و بازه گزارش‌ها</a></article>
+      <article><h4>پوشش هزینه تبلیغات</h4><p v-if="!coverage.available">فضای کاری هزینه هنوز دریافت نشده است.</p><template v-else><p>{{ nf.format(coverage.rowCount) }} ردیف در {{ nf.format(coverage.coveredDays) }} روز از {{ nf.format(coverage.expectedDays) }} روز انتخاب‌شده؛ {{ nf.format(coverage.sourceCampaigns) }} ترکیب منبع و کمپین.</p><p v-if="coverage.missingDays" class="warn">برای {{ nf.format(coverage.missingDays) }} روز ردیف هزینه وجود ندارد؛ پوشش کامل تأیید نشده است.</p><p v-if="!coverage.applicable" class="warn">فایل هزینه بُعد دستگاه، شهر یا Vendor ندارد؛ برای این برش هزینه و نسبت‌های جذب نامشخص می‌مانند.</p><p>وجود ردیف، کامل بودن پوشش پلتفرم‌ها را ثابت نمی‌کند؛ نبود ردیف روزانه، هزینه صفر نیست.</p></template><a href="#marketing-workspace-title">ورود فایل هزینه و بررسی خطاها</a></article>
+      <article><h4>ورود و کنترل دسترسی</h4><p>احراز هویت: <strong :class="auth?.required ? 'ok' : 'warn'">{{ auth?.required === true ? 'ورود اجباری است' : auth?.required === false ? 'ورود اجباری نیست' : 'وضعیت دریافت نشده' }}</strong></p><p>نقش: {{ bi?.role ?? 'نامشخص' }} · سیاست دسترسی: {{ flag(bi?.policyEnabled, 'فعال', 'غیرفعال') }}</p><p>گزارش‌های مارکتینگ فقط برای مالک پروژه مجازند. پیش از فعال‌کردن سیاست، نقش مالک فعلی و دسترسی اعضا را در BI مرور کنید.</p><NuxtLink to="/bi?tab=access">مرور و تنظیم دسترسی‌ها</NuxtLink></article>
+      <article><h4>ارسال دوره‌ای و مقصد اعلان</h4><p>سرویس ایمیل: <strong :class="services?.email ? 'ok' : 'warn'">{{ flag(services?.email, 'تنظیم شده', 'تنظیم نشده') }}</strong></p><p>بررسی خودکار هشدار: {{ flag(alerts?.scheduleEnabled, 'فعال در پیکربندی', 'غیرفعال در پیکربندی') }} · مقصد webhook: {{ flag(alerts?.provider.configured, 'تنظیم شده', 'تنظیم نشده') }}</p><p>worker عمومی webhook: {{ flag(alerts?.provider.worker, 'فعال در پیکربندی', 'غیرفعال در پیکربندی') }}</p><p>{{ bi ? nf.format(marketingSubscriptions.length) : 'نامشخص' }} اشتراک مارکتینگ؛ {{ bi ? nf.format(marketingSubscriptions.filter(item => item.enabled).length) : 'نامشخص' }} فعال.</p><p>آخرین اجرای ثبت‌شده اشتراک: {{ lastSubscriptionRun ? dateTime(lastSubscriptionRun) : 'هنوز گزارشی از اجرا دریافت نشده است' }}</p><p>آخرین نتیجه ایمیل: {{ lastMailStatus }}</p><p>روشن بودن پیکربندی، زنده‌بودن worker یا تحویل ایمیل را ثابت نمی‌کند؛ این APIها ضربان worker ارائه نمی‌کنند.</p><NuxtLink to="/bi?tab=subscriptions">تنظیم ساعت تهران، گیرنده مجاز و مشاهده صندوق</NuxtLink><a href="#marketing-alert-title">قوانین هشدار و بررسی دستی</a></article>
+      <article><h4>همگام‌سازی و خروجی</h4><p>همگام‌سازی منابع BI: {{ flag(services?.sourceSync, 'فعال در پیکربندی', 'غیرفعال در پیکربندی') }}</p><p>PDF: {{ flag(services?.pdf, 'فعال در پیکربندی', 'غیرفعال در پیکربندی') }} · فونت فارسی PDF: {{ flag(services?.pdfPersianFont, 'تعریف شده', 'تعریف نشده') }}</p><p>منابع BI با منبع مالی گزارش مارکتینگ یکسان نیستند. آخرین داده هر منبع پایین آمده است؛ این زمان، اجرای همگام‌سازی نیست.</p><NuxtLink to="/bi?tab=sources">مرور اتصال‌ها و آخرین اجرای منابع BI</NuxtLink></article>
+    </div>
+    </details>
+    <ul v-if="errors.length" class="errors" role="status"><li v-for="message in errors" :key="message">{{ message }}</li></ul>
+  </section>
+</template>
+<script setup lang="ts">
+import type { AdSpendRow, MarketingFilters, MarketingReport } from '~~/shared/marketing/contracts'
+import { savedMarketingBoards, savedMarketingLabels, type SavedMarketingBoard } from '~~/shared/marketing/saved'
+import { marketingSourceDiagnostic, marketingSpendCoverage } from '~~/shared/marketing/readiness'
+const props = defineProps<{ report: MarketingReport | null; filters: MarketingFilters; spend: AdSpendRow[] | null; savedReports: { id: string; name: string; version: number; board?: SavedMarketingBoard }[]; savedKnown: boolean; initializing: boolean }>()
+defineEmits<{ initialize: [] }>()
+interface ServiceStatus { email: boolean; pdf: boolean; pdfPersianFont: boolean; sourceSync: boolean }
+interface Subscription { id: string; contentId: string; enabled: boolean; lastRun?: string }
+interface BiStatus { role: string; policyEnabled: boolean; subscriptions: Subscription[]; inbox: { createdAt: string; subscriptionId: string; email?: { status: string } }[] }
+interface AlertStatus { scheduleEnabled: boolean; provider: { configured: boolean; worker: boolean } }
+const services = ref<ServiceStatus | null>(null), auth = ref<{ required: boolean; authenticated: boolean } | null>(null), bi = ref<BiStatus | null>(null), alerts = ref<AlertStatus | null>(null)
+const loading = ref(false), errors = ref<string[]>([]), nf = new Intl.NumberFormat('fa-IR')
+const sourceNames: Record<string, string> = { commerce: 'پرداخت‌های مالی کالا و خدمات', sessions: 'نشست‌های ورودی', events: 'رویدادهای وب' }
+const readyBoards = computed(() => new Set(props.savedReports.map(row => row.board).filter((board): board is SavedMarketingBoard => !!board)))
+const coverage = computed(() => marketingSpendCoverage(props.spend, props.report?.filters ?? props.filters))
+const marketingSubscriptions = computed(() => bi.value?.subscriptions.filter(row => props.savedReports.some(saved => saved.id === row.contentId)) ?? [])
+const lastSubscriptionRun = computed(() => marketingSubscriptions.value.map(row => row.lastRun).filter((at): at is string => !!at).sort().at(-1))
+const lastMailStatus = computed(() => {
+  const ids = new Set(marketingSubscriptions.value.map(row => row.contentId))
+  // Inbox contains subscription IDs; resolve only marketing subscription IDs supplied by the status API.
+  const subscriptions = bi.value?.subscriptions
+  const subscriptionIds = new Set(subscriptions?.filter(row => ids.has(row.contentId)).map(row => row.id))
+  const delivery = bi.value?.inbox.filter(row => subscriptionIds.has(row.subscriptionId) && row.email).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
+  const labels: Record<string, string> = { pending: 'در صف ارسال', sending: 'ارسال آغاز شده؛ نتیجه نامعلوم', accepted: 'سرویس پذیرفته؛ تحویل به گیرنده تأیید نشده', failed: 'سرویس ارسال را رد کرده', unknown: 'نتیجه نامعلوم؛ نیازمند بررسی', blocked: 'ارسال متوقف شده' }
+  return delivery?.email ? labels[delivery.email.status] ?? 'نامشخص' : 'هنوز نتیجه‌ای دریافت نشده است'
+})
+const flag = (value: boolean | undefined, yes: string, no: string) => value === undefined ? 'نامشخص' : value ? yes : no
+function dateTime(value: string | null | undefined) { return value && Number.isFinite(Date.parse(value)) ? new Intl.DateTimeFormat('fa-IR', { timeZone: 'Asia/Tehran', dateStyle: 'short', timeStyle: 'short' }).format(new Date(value)) : 'نامشخص' }
+let controller: AbortController | null = null, epoch = 0, disposed = false
+async function load() {
+  controller?.abort(); controller = new AbortController(); const current = ++epoch; loading.value = true; errors.value = []; services.value = null; auth.value = null; bi.value = null; alerts.value = null
+  const options = { signal: controller.signal }
+  const results = await Promise.allSettled([$fetch<ServiceStatus>('/api/bi/services', options), $fetch<{ required: boolean; authenticated: boolean }>('/api/auth/me', options), $fetch<BiStatus>('/api/bi/workspace', options), $fetch<AlertStatus>('/api/marketing/alerts', options)])
+  if (disposed || current !== epoch) return
+  const [serviceResult, authResult, biResult, alertResult] = results
+  if (serviceResult.status === 'fulfilled') services.value = serviceResult.value; else errors.value.push('وضعیت سرویس‌های خروجی و ایمیل دریافت نشد.')
+  if (authResult.status === 'fulfilled') auth.value = authResult.value; else errors.value.push('وضعیت ورود دریافت نشد؛ نشست معتبر را بررسی کنید.')
+  if (biResult.status === 'fulfilled') { const value = biResult.value; bi.value = { role: value.role, policyEnabled: value.policyEnabled, subscriptions: value.subscriptions.map(row => ({ id: row.id, contentId: row.contentId, enabled: row.enabled, lastRun: row.lastRun })), inbox: value.inbox.map(row => ({ createdAt: row.createdAt, subscriptionId: row.subscriptionId, ...(row.email ? { email: { status: row.email.status } } : {}) })) } } else errors.value.push('وضعیت سیاست دسترسی و اجرای اشتراک‌ها دریافت نشد.')
+  if (alertResult.status === 'fulfilled') alerts.value = { scheduleEnabled: alertResult.value.scheduleEnabled, provider: alertResult.value.provider }; else errors.value.push('وضعیت worker و مقصد هشدار دریافت نشد.')
+  loading.value = false
+}
+onMounted(load)
+onBeforeUnmount(() => { disposed = true; epoch++; controller?.abort() })
+</script>
+<style scoped>
+.readiness{padding:24px;border:1px solid var(--separator-soft);border-radius:16px;background:var(--surface-1);color:var(--label);font-family:var(--font-ui)}
+header{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;padding-block-end:20px;border-block-end:1px solid var(--separator-soft)}
+h3,h4{margin:0;font-size:var(--t-title-3);line-height:1.8}h4{font-size:var(--t-subhead)}p{font-size:var(--t-subhead);color:var(--label-2);line-height:1.9;margin-block:8px 12px;max-inline-size:78ch}
+.sources{padding-block:24px}.sources>h4{font-size:var(--t-title-3)}.sources article{display:grid;grid-template-columns:minmax(0,1fr) minmax(160px,auto);gap:8px 20px;padding-block:18px;border-block-end:1px solid var(--separator-soft)}.sources article h4{display:flex;align-items:center;flex-wrap:wrap;gap:10px}.sources article h4 strong{font-size:12px;font-weight:500;border:1px solid currentColor;padding:3px 8px;border-radius:6px}.sources article p{margin:0}.sources article>p:first-of-type{text-align:end}.sources article .error,.sources article .error+p{grid-column:1/-1;text-align:start}
+.setup-disclosure{border:1px solid var(--separator);border-radius:12px;padding:8px 18px}.setup-disclosure>summary{min-block-size:48px;align-content:center;font-size:var(--t-subhead);font-weight:600;cursor:pointer}.setup-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px;align-items:start}.setup-grid>article{padding-block:22px;border-block-start:1px solid var(--separator-soft);min-inline-size:0}.setup-grid h4{font-size:var(--t-headline)}ul{padding:0;list-style:none}li{display:flex;justify-content:space-between;gap:14px;padding-block:10px;font-size:var(--t-subhead);border-block-end:1px solid var(--separator-soft)}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.error,.errors{color:var(--bad)}button,a{font:inherit;font-size:var(--t-subhead);min-block-size:44px;padding:10px 12px;border-radius:9px}button{color:var(--label);background:var(--surface-2);border:1px solid var(--separator);cursor:pointer}button:hover:not(:disabled){border-color:var(--tint)}button:disabled{opacity:.45;cursor:default}a{display:inline-flex;align-items:center;color:var(--tint-text);text-underline-offset:4px}code{display:inline-block;unicode-bidi:isolate;margin-inline-start:6px;overflow-wrap:anywhere}:focus-visible{outline:2px solid var(--tint);outline-offset:3px}
+@media(max-width:760px){.setup-grid,.sources article{grid-template-columns:1fr}.sources article>p:first-of-type{text-align:start}.readiness{padding:16px}.setup-disclosure{padding-inline:12px}}@media print{.readiness{display:none}}
+</style>

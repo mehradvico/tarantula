@@ -1,0 +1,25 @@
+# Optional isolated renderer. This file is source only; nothing starts automatically.
+# Operator enables NUXT_BI_PDF_ENABLED and provides a licensed font inside the console.
+services:
+  bi-pdf:
+    image: gotenberg/gotenberg:9
+    profiles: [bi-pdf]
+    restart: unless-stopped
+    mem_limit: 512m
+    oom_score_adj: 1000
+    networks: [bi-pdf]
+    environment:
+      API_TIMEOUT: 25s
+      API_BODY_LIMIT: 10MB
+      API_DISABLE_DOWNLOAD_FROM: "true"
+      CHROMIUM_MAX_QUEUE_SIZE: "1"
+      CHROMIUM_DISABLE_JAVASCRIPT: "true"
+      CHROMIUM_ALLOW_LIST: "^file:///tmp/"
+      CHROMIUM_DENY_PRIVATE_IPS: "true"
+      WEBHOOK_DENY_PRIVATE_IPS: "true"
+      PDF_DENY_PRIVATE_IPS: "true"
+  console:
+    networks: [default, bi-pdf]
+networks:
+  bi-pdf:
+    internal: true

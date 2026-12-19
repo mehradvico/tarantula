@@ -86,7 +86,8 @@ internal static class CollectEndpoints
         e.Url,
         e.Referrer,
         e.Consent ?? ConsentLevel.None,
-        e.Properties is { ValueKind: not (JsonValueKind.Undefined or JsonValueKind.Null) } p ? p.GetRawText() : null);
+        e.Properties is { ValueKind: not (JsonValueKind.Undefined or JsonValueKind.Null) } p ? p.GetRawText() : null,
+        e.EventId);
 
     private static int StatusFor(ErrorKind kind) => kind switch
     {

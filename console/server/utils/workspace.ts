@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'
 import { dirname, resolve } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import type { H3Event } from 'h3'
-import { adminAction, localDemo } from './adminSession'
+import { assertSameOrigin } from './origin'
 
 type Collection = 'reports' | 'experiments' | 'experiment-versions' | 'push-deliveries' | 'growth-snapshots'
   | 'growth-versions' | 'goals' | `vendor-links:${string}`
@@ -13,7 +13,7 @@ const databases = new Map<string, DatabaseSync>()
 
 function open(event: H3Event) {
   const { workspaceFile } = useRuntimeConfig(event)
-  const configured = String(workspaceFile) || (localDemo(event) ? '.data/workspace.sqlite' : '')
+  const configured = String(workspaceFile) || (import.meta.dev ? '.data/workspace.sqlite' : '')
   if (!configured) throw createError({ statusCode: 503, statusMessage: 'workspace_unconfigured' })
   const path = resolve(configured)
   const existing = databases.get(path)
@@ -85,10 +85,7 @@ export function workspace(event: H3Event, collection: Collection) {
 }
 
 export function workspaceAction(event: H3Event) {
-  if (!localDemo(event)) return adminAction(event)
-  if (getRequestHeader(event, 'origin') !== `http://${getRequestHeader(event, 'host')}`) {
-    throw createError({ statusCode: 403, statusMessage: 'invalid_admin_origin' })
-  }
+  assertSameOrigin(event)
   setHeader(event, 'Cache-Control', 'no-store')
 }
 

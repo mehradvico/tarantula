@@ -3,7 +3,7 @@ services:
     image: tarantula-console:0.4.1
     build:
       context: ..
-      dockerfile: console/Dockerfile
+      dockerfile: console/Dockerfile.compose
     restart: unless-stopped
     depends_on:
       api: { condition: service_started }

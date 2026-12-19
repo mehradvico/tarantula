@@ -1,0 +1,44 @@
+{
+  "checkedAtUtc": "2026-11-22T00:50:51.414545+00:00",
+  "via": "existing server API tunnel:5081",
+  "catalog": {
+    "status": 200,
+    "datasets": [
+      "events",
+      "product_sales",
+      "service_bookings"
+    ]
+  },
+  "queries": [
+    {
+      "dataset": "events",
+      "status": 200,
+      "rows": 1,
+      "measures": {
+        "events": 14082,
+        "users": 383,
+        "sessions": 531
+      },
+      "truncated": false
+    },
+    {
+      "dataset": "product_sales",
+      "status": 200,
+      "rows": 1,
+      "measures": {
+        "orders": 3,
+        "units": 3
+      },
+      "truncated": false
+    },
+    {
+      "dataset": "service_bookings",
+      "status": 200,
+      "rows": 1,
+      "measures": {
+        "bookings": 4
+      },
+      "truncated": false
+    }
+  ]
+}

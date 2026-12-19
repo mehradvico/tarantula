@@ -1,16 +1,16 @@
 <template>
   <div class="shell">
-    <a href="#content" class="skip">رفتن به محتوا</a>
+    <a href="#content" class="skip">{{ $t("رفتن به محتوا") }}</a>
 
     <AppSidebar v-model:expanded="expanded" :sheet-open="sheet" />
     <Transition name="fade"><div v-if="sheet" class="scrim" @click="sheet = false" /></Transition>
 
     <div class="main" :class="{ rail: !expanded }">
-      <AppHeader :title="title" @menu="sheet = true" />
+      <AppHeader :title="$t(title)" @menu="sheet = true" />
       <main id="content" class="content"><slot /></main>
     </div>
 
-    <MobileTabBar @menu="sheet = true" />
+    <MobileTabBar @menu="sheet = true" @search="openSearch" />
   </div>
 </template>
 
@@ -33,22 +33,31 @@ const { connect, close, windowSeconds } = useLive()
 function measure() {
   isPhone.value = window.innerWidth < 768
 }
-onMounted(() => {
+function openSearch() {
+  document.querySelector<HTMLButtonElement>('button[data-panel-search]')?.click()
+}
+
+const biContext=useBiContext()
+watch(windowSeconds, () => {
+  if (biContext.context.value?.role === 'owner') connect()
+})
+onMounted(async () => {
   measure()
   window.addEventListener('resize', measure)
-  connect()
+  const principal=await biContext.load()
+  if(principal?.role==='owner')connect()
+  else if(principal&&route.path!=='/settings'&&!route.path.startsWith('/bi'))await navigateTo('/bi')
 })
 onBeforeUnmount(() => {
   window.removeEventListener('resize', measure)
   close()
 })
 watch(() => route.fullPath, () => (sheet.value = false))
-watch(windowSeconds, connect)
 </script>
 
 <style scoped>
 .shell { min-height: 100dvh; }
-.skip { position: fixed; inset-block-start: -60px; inset-inline-start: 12px; z-index: 300; padding: 10px 16px; border-radius: var(--r-md); background: var(--tint); color: var(--on-tint); font-weight: 700; transition: inset-block-start 0.2s ease; }
+.skip { position: fixed; inset-block-start: -60px; inset-inline-start: 12px; z-index: 300; padding: 10px 16px; border-radius: var(--r-md); background: var(--tint); color: var(--on-tint); font-weight: 600; transition: inset-block-start 0.2s ease; }
 .skip:focus { inset-block-start: 12px; }
 
 /* The content layer extends underneath the floating bars: the main area is padded, the bars float on top. */
@@ -59,7 +68,9 @@ watch(windowSeconds, connect)
   transition: padding-inline-start 0.55s var(--ease);
 }
 .main.rail { padding-inline-start: calc(var(--sidebar-rail) + var(--gap) * 2); }
-.content { padding: 28px 8px 120px; }
+.content { padding: 28px 8px 120px; min-inline-size:0; }
+.main { min-inline-size:0; }
+.content :deep(> *) { min-inline-size:0; max-inline-size:100%; }
 
 .scrim { position: fixed; inset: 0; z-index: 150; background: rgb(0 0 0 / 0.5); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
 .fade-enter-active, .fade-leave-active { transition: opacity 0.3s ease; }

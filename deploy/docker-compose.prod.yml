@@ -34,6 +34,8 @@ services:
     restart: unless-stopped
     oom_score_adj: 900
     mem_limit: 256m
+    volumes:
+      - app-auth-keys:/app/app-auth-keys
     depends_on:
       clickhouse: { condition: service_healthy }
     ports:
@@ -50,9 +52,82 @@ services:
       Tarantula__Projects__Items__0__ReadKey: ${PASTIL_READ_KEY:?set PASTIL_READ_KEY}
       Tarantula__Projects__Items__0__AllowedOrigins__0: ${PASTIL_ORIGIN_1:-https://app.pastil.pet}
       Tarantula__Projects__Items__0__AllowedOrigins__1: ${PASTIL_ORIGIN_2:-https://pastil.pet}
+      # Optional app identity: disabled until a dedicated SQL database and private key are configured.
+      Tarantula__AppAuth__Enabled: ${APP_AUTH_ENABLED:-false}
+      Tarantula__AppAuth__ProjectId: ${PASTIL_PROJECT_ID:-pastil}
+      Tarantula__AppAuth__ConnectionString: ${APP_AUTH_CONNECTION:-}
+      Tarantula__AppAuth__AdminKey: ${APP_AUTH_ADMIN_KEY:-}
+      Tarantula__AppAuth__KeyDirectory: /app/app-auth-keys
+      Tarantula__AppAuth__AllowedOrigins__0: ${PASTIL_ORIGIN_1:-https://app.pastil.pet}
+      Tarantula__AppAuth__AllowedOrigins__1: ${PASTIL_ORIGIN_2:-https://pastil.pet}
       # Optional: the read-only Pastil business database. Empty = Users/Vendors pages say "not connected".
       Pastil__ConnectionString: ${PASTIL_READONLY_CONNECTION:-}
       Pastil__ProjectId: ${PASTIL_PROJECT_ID:-pastil}
+      # Enable only after finance certifies complete lifetime payment history; observed history is insufficient.
+      Pastil__MarketingHistoryCoverageVerified: ${PASTIL_MARKETING_HISTORY_COVERAGE_VERIFIED:-false}
+      # Explicit operator-vetted custom SQL sources; empty denies all custom hosts.
+      Tarantula__Bi__AllowedSourcesJson: ${BI_ALLOWED_SQL_SOURCES:-[]}
+
+  # The console (Nuxt). Public at https://t.pastil.pet behind nginx; every data route needs a login with a Pastil admin account.
+  console:
+    image: tarantula-console:latest
+    restart: unless-stopped
+    oom_score_adj: 900
+    mem_limit: 256m
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:${CONSOLE_PORT:-3101}:3000"
+    volumes:
+      - console-goals:/app/data
+    environment:
+      TZ: Asia/Tehran
+      NUXT_API_BASE: http://api:8080
+      NUXT_READ_KEY: ${PASTIL_READ_KEY}
+      NUXT_PROJECT_ID: ${PASTIL_PROJECT_ID:-pastil}
+      NUXT_WORKSPACE_FILE: /app/data/workspace.sqlite
+      NUXT_APP_AUTH_ADMIN_KEY: ${APP_AUTH_ADMIN_KEY:-}
+      NUXT_GOALS_FILE: /app/data/goals.json
+      NUXT_VENDOR_LINKS_FILE: /app/data/vendor-links.json
+      NUXT_AUDIENCES_FILE: /app/data/audiences.json
+      NUXT_REPORTS_FILE: /app/data/reports.json
+      NUXT_DASHBOARDS_FILE: /app/data/dashboards.json
+      NUXT_GROWTH_FILE: /app/data/growth.json
+      NUXT_ALERTS_FILE: /app/data/alerts.json
+      NUXT_CONNECTIONS_FILE: /app/data/sql-connections.json
+      NUXT_SQL_QUERIES_FILE: /app/data/sql-queries.json
+      NUXT_CONNECTOR_SECRET: ${CONNECTOR_SECRET:-}
+      NUXT_BI_AUDIT_SECRET: ${BI_AUDIT_SECRET:-}
+      NUXT_BI_SOURCE_SYNC: ${BI_SOURCE_SYNC:-false}
+      NUXT_BI_PDF_ENABLED: ${BI_PDF_ENABLED:-false}
+      NUXT_BI_PDF_FONT: ${BI_PDF_FONT:-}
+      NUXT_BI_LLM_ENABLED: ${BI_LLM_ENABLED:-false}
+      NUXT_BI_LLM_KEY: ${BI_LLM_KEY:-}
+      NUXT_BI_LLM_MODEL: ${BI_LLM_MODEL:-}
+      NUXT_BI_MAIL_ENABLED: ${BI_MAIL_ENABLED:-false}
+      NUXT_BI_MAIL_KEY: ${BI_MAIL_KEY:-}
+      NUXT_BI_MAIL_SENDER: ${BI_MAIL_SENDER:-}
+      NUXT_BI_MAIL_ALLOWED_RECIPIENTS: ${BI_MAIL_ALLOWED_RECIPIENTS:-}
+      NUXT_BI_EXTERNAL_EMBED: ${BI_EXTERNAL_EMBED:-false}
+      NUXT_BI_EMBED_ALLOWED_ORIGINS: ${BI_EMBED_ALLOWED_ORIGINS:-}
+      NUXT_BI_API_ENDPOINTS: ${BI_API_ENDPOINTS:-[]}
+      NUXT_FCM_SERVICE_ACCOUNT_JSON: ${FCM_SERVICE_ACCOUNT_JSON:-}
+      NUXT_GROWTH_PUSH_WORKER: ${GROWTH_PUSH_WORKER:-false}
+      NUXT_ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+      NUXT_ALERT_WEBHOOK_SECRET: ${ALERT_WEBHOOK_SECRET:-}
+      NUXT_ALERT_WEBHOOK_ALLOWED_ORIGINS: ${ALERT_WEBHOOK_ALLOWED_ORIGINS:-}
+      NUXT_ALERT_WEBHOOK_WORKER: ${ALERT_WEBHOOK_WORKER:-false}
+      NUXT_MARKETING_ALERT_WORKER: ${MARKETING_ALERT_WORKER:-false}
+      NUXT_CLIENT_ORIGINS: ${PASTIL_CLIENT_ORIGINS:-https://app.pastil.pet,https://pastil.pet}
+      NUXT_SESSION_SECRET: ${CONSOLE_SESSION_SECRET:?set CONSOLE_SESSION_SECRET (Deploy-Tarantula.ps1 creates it)}
+      NUXT_PASTIL_PANEL_URL: ${PASTIL_PANEL_URL:-https://panel.pastil.pet}
+      NUXT_SSO_PUBLIC_ORIGIN: ${TARANTULA_SSO_ORIGIN:-https://t.pastil.pet}
+      NUXT_PASTIL_API: ${PASTIL_API_URL:-https://api.pastil.pet}
+      NUXT_PUBLIC_WRITE_KEY: ${PASTIL_WRITE_KEY}
+      NUXT_PUBLIC_COLLECT_URL: ${PUBLIC_URL:-https://t.pastil.pet}
+      NUXT_PUBLIC_SDK_URL: ${PUBLIC_URL:-https://t.pastil.pet}/sdk/tarantula.min.js
 
 volumes:
   clickhouse-data:
+  console-goals:
+  app-auth-keys:
