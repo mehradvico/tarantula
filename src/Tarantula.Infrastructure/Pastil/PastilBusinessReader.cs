@@ -7,6 +7,7 @@ namespace Tarantula.Infrastructure.Pastil;
 
 public sealed class PastilOptions
 {
+    public string ProjectId { get; init; } = "demo";
     public const string SectionName = "Pastil";
 
     /// <summary>
@@ -23,7 +24,7 @@ public sealed class PastilOptions
 /// Reads Pastil's business data through the PII-free views of the <c>tarantula</c> schema. The login behind the connection
 /// string can only SELECT those views, so even a bug here cannot read personal data or change anything.
 /// </summary>
-public sealed class PastilBusinessReader(IOptions<PastilOptions> options) : IBusinessReader
+public sealed class PastilBusinessReader(IOptions<PastilOptions> options, TimeProvider clock) : IBusinessReader
 {
     private const string PaidReserve = "IsCancel = 0 AND (PaidAt IS NOT NULL OR (VendorKind = 5 AND IsReserved = 1))";
 
@@ -31,7 +32,60 @@ public sealed class PastilBusinessReader(IOptions<PastilOptions> options) : IBus
 
     private readonly PastilOptions _options = options.Value;
 
+    public string ProjectId => _options.ProjectId;
     public bool IsConnected => !string.IsNullOrWhiteSpace(_options.ConnectionString);
+
+    public async Task CheckConnectionAsync(CancellationToken cancellationToken)
+    {
+        await using var connection = await OpenAsync(cancellationToken);
+        await using var command = Command(connection, """
+            SELECT TOP (0) v.VendorId, u.UserId, o.OrderId, r.ReserveId, c.CityId, p.ProviderId, s.OrderStoreId, cart.CartId
+            FROM tarantula.Vendors v CROSS JOIN tarantula.Users u CROSS JOIN tarantula.ShopOrders o
+            CROSS JOIN tarantula.Reserves r CROSS JOIN tarantula.Cities c CROSS JOIN tarantula.Providers p
+            CROSS JOIN tarantula.ShopOrderStores s CROSS JOIN tarantula.Carts cart
+            """);
+        await using var rows = await command.ExecuteReaderAsync(cancellationToken);
+    }
+
+    public async Task<BusinessSqlResult> RunSqlPresetAsync(BusinessSqlPreset preset, int days, CancellationToken cancellationToken)
+    {
+        var sql = preset switch
+        {
+            BusinessSqlPreset.VendorsByCity => """
+                SELECT TOP (100) COALESCE(c.Name, N'نامشخص') AS city, COUNT_BIG(*) AS vendors,
+                    SUM(CAST(CASE WHEN v.Active = 1 AND v.ShowToSite = 1 THEN 1 ELSE 0 END AS bigint)) AS visible
+                FROM tarantula.Vendors AS v
+                LEFT JOIN tarantula.Cities AS c ON c.CityId = v.CityId
+                WHERE v.Deleted = 0
+                GROUP BY c.Name
+                ORDER BY vendors DESC, city
+                """,
+            BusinessSqlPreset.PaidOrdersByDay => """
+                SELECT CONVERT(char(10), CAST(CreatedAt AS date), 23) AS day, COUNT_BIG(*) AS orders,
+                    COALESCE(SUM(CAST(Price AS bigint)), 0) AS gross
+                FROM tarantula.ShopOrders
+                WHERE IsPaid = 1 AND Deleted = 0 AND CancelledDate IS NULL
+                    AND CreatedAt >= DATEADD(day, -@days, CAST(SYSUTCDATETIME() AS date))
+                    AND CreatedAt < CAST(SYSUTCDATETIME() AS date)
+                GROUP BY CAST(CreatedAt AS date)
+                ORDER BY day
+                """,
+            _ => throw new ArgumentOutOfRangeException(nameof(preset))
+        };
+        await using var connection = await OpenAsync(cancellationToken);
+        await using var command = Command(connection, sql);
+        if (preset == BusinessSqlPreset.PaidOrdersByDay)
+            command.Parameters.Add(new SqlParameter("@days", System.Data.SqlDbType.Int) { Value = days });
+
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        var columns = Enumerable.Range(0, reader.FieldCount).Select(reader.GetName).ToArray();
+        var rows = new List<object?[]>();
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            rows.Add([reader.GetString(0), reader.GetInt64(1), reader.GetInt64(2)]);
+        }
+        return new BusinessSqlResult(sql, columns, rows);
+    }
 
     public async Task<BusinessOverview> GetOverviewAsync(CancellationToken cancellationToken)
     {
@@ -84,6 +138,54 @@ public sealed class PastilBusinessReader(IOptions<PastilOptions> options) : IBus
             """, r => new AbandonedCarts(r.GetInt32(0), r.GetInt64(1)), cancellationToken);
 
         return new BusinessOverview(users.Total, users.Week, users.Month, providers, buyers, vendors, shop, reserves, carts);
+    }
+
+    public async Task<SalesReport> GetSalesAsync(CancellationToken cancellationToken)
+    {
+        await using var connection = await OpenAsync(cancellationToken);
+        var until = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        var start = until.AddDays(-180);
+        await using var command = Command(connection, $"""
+            SELECT d, SUM(orders), SUM(sales), SUM(reservations), SUM(reservation_sales)
+            FROM (
+                SELECT CAST(CreatedAt AS date) AS d, COUNT(*) AS orders,
+                       COALESCE(SUM(CAST(Price AS bigint)), 0) AS sales,
+                       0 AS reservations, CAST(0 AS bigint) AS reservation_sales
+                FROM tarantula.ShopOrders
+                WHERE IsPaid = 1 AND Deleted = 0 AND CancelledDate IS NULL AND CreatedAt >= @start AND CreatedAt < @until
+                GROUP BY CAST(CreatedAt AS date)
+                UNION ALL
+                SELECT CAST(CreatedAt AS date), 0, CAST(0 AS bigint), COUNT(*), COALESCE(SUM(CAST(Price AS bigint)), 0)
+                FROM tarantula.Reserves
+                WHERE {PaidReserve} AND CreatedAt >= @start AND CreatedAt < @until
+                GROUP BY CAST(CreatedAt AS date)
+            ) AS sales_by_type
+            GROUP BY d
+            ORDER BY d
+            """);
+        command.Parameters.Add(new SqlParameter("@start", System.Data.SqlDbType.Date) { Value = start.ToDateTime(TimeOnly.MinValue) });
+        command.Parameters.Add(new SqlParameter("@until", System.Data.SqlDbType.Date) { Value = until.ToDateTime(TimeOnly.MinValue) });
+
+        var found = new Dictionary<DateOnly, SalesDay>();
+        await using (var rows = await command.ExecuteReaderAsync(cancellationToken))
+        {
+            while (await rows.ReadAsync(cancellationToken))
+            {
+                var day = DateOnly.FromDateTime(rows.GetDateTime(0));
+                found.Add(day, new SalesDay(day, rows.GetInt32(1), rows.GetInt64(2), rows.GetInt32(3), rows.GetInt64(4)));
+            }
+        }
+
+        var rating = await RowAsync(connection, """
+            SELECT SUM(CAST(RateAvg AS float) * RateCount) / NULLIF(SUM(CAST(RateCount AS bigint)), 0),
+                   COALESCE(SUM(CAST(RateCount AS bigint)), 0)
+            FROM tarantula.Vendors
+            WHERE Deleted = 0 AND RateCount > 0 AND RateAvg IS NOT NULL
+            """, r => (Average: r.IsDBNull(0) ? (double?)null : r.GetDouble(0), Count: r.GetInt64(1)), cancellationToken);
+
+        var days = Enumerable.Range(0, 180).Select(start.AddDays)
+            .Select(day => found.GetValueOrDefault(day) ?? new SalesDay(day, 0, 0, 0, 0)).ToArray();
+        return new SalesReport(until, days, rating.Average, rating.Count);
     }
 
     public async Task<UsersReport> GetUsersReportAsync(CancellationToken cancellationToken)

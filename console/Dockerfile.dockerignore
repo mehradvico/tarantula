@@ -1,0 +1,17 @@
+**
+!console/
+!console/**
+!sdk/
+!sdk/web/
+!sdk/web/package*.json
+!sdk/web/build.mjs
+!sdk/web/src/
+!sdk/web/src/**
+**/node_modules
+**/.nuxt
+**/.output
+**/.env*
+**/*.local
+console/public/sdk/*
+!console/public/sdk/tarantula-messages.css
+console/public/fonts/*.woff*

@@ -5,7 +5,7 @@ export default defineNuxtConfig({
   ssr: false,
   devtools: { enabled: false },
 
-  css: ['~/assets/css/tokens.css', '~/assets/css/base.css'],
+  css: ['~/assets/css/tokens.css', '~/assets/css/base.css', '~/assets/css/data-tools.css'],
 
   app: {
     head: {
@@ -29,14 +29,18 @@ export default defineNuxtConfig({
 
   runtimeConfig: {
     // Server only (never sent to the browser). Override with NUXT_API_BASE / NUXT_READ_KEY.
-    apiBase: 'http://localhost:5080',
+    apiBase: 'http://127.0.0.1:5080',
     readKey: 'rk_dev_local_only_secret',
+    adminOrigin: '',
+    localPreview: false,
+    workspaceFile: '',
     public: {
+      metabaseUrl: '',
       // The write key is public by design: it only allows sending events.
       writeKey: 'tk_dev_local_only',
       collectUrl: 'http://localhost:5080',
-      // Where the built SDK is served from (the console serves it from /sdk in development).
-      sdkUrl: 'http://localhost:3100/sdk/tarantula.min.js',
+      // The SDK build stages the browser bundle in console/public/sdk.
+      sdkUrl: '/sdk/tarantula.min.js',
     },
   },
 

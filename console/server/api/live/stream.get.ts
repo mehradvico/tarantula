@@ -9,5 +9,6 @@ export default defineEventHandler((event) => {
 
   return sendProxy(event, `${apiBase}/v1/live/stream?window=${windowSeconds}`, {
     headers: { 'X-Tarantula-Read-Key': String(readKey), accept: 'text/event-stream' },
+    fetchOptions: { redirect: 'error' },
   })
 })

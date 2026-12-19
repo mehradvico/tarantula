@@ -1,189 +1,188 @@
 <template>
-  <div class="page">
-    <div class="intro">
-      <h2 class="large-title">نمای کلی</h2>
-      <p class="sub">وضعیت زنده‌ی پروژه‌ی <strong>Demo site</strong></p>
+  <div class="dashboard">
+    <header class="dashboard-intro">
+      <div>
+        <h2>نمای کلی پاستیل</h2>
+        <p>رفتار کاربران، ریزش خرید و رزرو، و عملکرد فروش</p>
+      </div>
+      <div class="dash-actions">
+        <NuxtLink to="/campaigns" class="dash-button">ساخت لینک UTM</NuxtLink>
+        <NuxtLink v-if="example" to="/" class="dash-button">بازگشت به دادهٔ پروژه</NuxtLink>
+        <NuxtLink v-else to="/?sample=1" class="dash-button">مشاهدهٔ نمونه</NuxtLink>
+        <NuxtLink :to="example ? '/journey?example=1' : `/journey?hours=${hours}`" class="dash-button primary"><Route :size="17" /> مسیر کاربران</NuxtLink>
+      </div>
+    </header>
+
+    <div v-if="example" class="dash-status sample" role="status"><FlaskConical :size="17" /> همهٔ اعداد این صفحه دادهٔ نمونه‌اند.</div>
+    <div v-else class="dash-status" role="status">
+      <span><i :data-state="behaviorState" />رویدادها {{ statusLabel(behaviorState) }}</span>
+      <span><i :data-state="salesState" />فروش پاستیل {{ statusLabel(salesState) }}</span>
     </div>
 
-    <!-- Business data from the product's own database (Pastil), read-only -->
-    <section class="biz" aria-labelledby="biz-h">
-      <h3 id="biz-h" class="card-title">کسب‌وکار (۳۰ روز اخیر)</h3>
-      <BusinessState :state="bizState" @retry="bizReload" />
-      <div v-if="bizData" class="biz-grid">
-        <NuxtLink to="/users" class="card kpi"><p class="kl">User</p><p class="kv tabular">{{ nf.format(bizData.users) }}</p><p class="kh">{{ nf.format(bizData.newUsers7Days) }} جدید در ۷ روز · {{ nf.format(bizData.buyers30Days) }} خریدار</p></NuxtLink>
-        <NuxtLink to="/vendors" class="card kpi"><p class="kl">Vendor</p><p class="kv tabular">{{ nf.format(vendorTotal) }}</p><p class="kh">{{ nf.format(vendorVisible) }} نمایان در سایت · {{ nf.format(bizData.providers) }} Provider</p></NuxtLink>
-        <div class="card kpi"><p class="kl">فروش فروشگاه</p><p class="kv tabular">{{ nf.format(bizData.shop30Days.count) }}</p><p class="kh">{{ nf.format(bizData.shop30Days.amount) }} تومان</p></div>
-        <div class="card kpi"><p class="kl">سبد رهاشده (۷ روز)</p><p class="kv tabular">{{ nf.format(bizData.abandonedCarts7Days.count) }}</p><p class="kh">{{ nf.format(bizData.abandonedCarts7Days.amount) }} تومان روی میز</p></div>
+    <section class="dash-section" aria-labelledby="product-heading">
+      <header class="dash-section-head">
+        <div><h2 id="product-heading">رفتار و تبدیل خرید و رزرو</h2><p>نشست‌های مشاهده‌شده در پروژه</p></div>
+        <label v-if="!example">بازهٔ رفتار
+          <select v-model.number="hours" class="dash-input" aria-label="بازهٔ رفتار">
+            <option :value="1">۱ ساعت اخیر</option><option :value="6">۶ ساعت اخیر</option><option :value="24">۲۴ ساعت اخیر</option><option :value="168">۷ روز اخیر</option><option :value="720">۳۰ روز اخیر</option>
+          </select>
+        </label>
+      </header>
+      <ProductDashboard v-if="behavior" :data="behavior" :hours="hours" :example="example" />
+      <div v-else class="dash-card unavailable">
+        <p v-if="behaviorState === 'loading'" role="status">در حال دریافت رویدادها…</p>
+        <template v-else>
+          <div><h3>گزارش رفتار در دسترس نیست</h3><p>{{ behaviorMessage }}</p></div>
+          <button type="button" class="dash-button" @click="loadBehavior">تلاش دوباره</button>
+        </template>
       </div>
     </section>
 
-    <div class="grid">
-      <!-- Live users -->
-      <section class="card hero" aria-labelledby="live-h">
-        <header class="card-head">
-          <div>
-            <h3 id="live-h" class="card-title">همین لحظه آنلاین‌اند</h3>
-            <p class="muted">Userهایی که در {{ windowLabel }} اخیر رویدادی فرستاده‌اند</p>
-          </div>
-          <SegmentedControl v-model="windowSeconds" :options="windows" label="بازه‌ی زمانی" @update:model-value="setWindow" />
-        </header>
-
-        <div class="count-row">
-          <p class="big tabular" aria-live="polite">{{ snapshot ? nf.format(snapshot.onlineUsers) : '—' }}</p>
-          <div class="status" :class="status">
-            <span class="dot" />
-            <span>{{ statusText }}</span>
-          </div>
-        </div>
-
-        <p class="muted">
-          وارد‌شده: <strong class="tabular">{{ snapshot ? nf.format(snapshot.signedInUsers) : '—' }}</strong>
-          <span class="sep">·</span> آخرین به‌روزرسانی: <strong class="tabular">{{ updatedAt }}</strong>
-        </p>
-
-        <LiveSparkline :values="history" />
-        <p v-if="status === 'error'" class="error" role="alert">اتصال به API برقرار نشد: {{ message }}</p>
-      </section>
-
-      <!-- Top pages -->
-      <section class="card" aria-labelledby="pages-h">
-        <header class="card-head">
-          <div>
-            <h3 id="pages-h" class="card-title">صفحه‌های فعلی</h3>
-            <p class="muted">هر User روی آخرین صفحه‌ای که دیده شمرده می‌شود</p>
-          </div>
-        </header>
-        <ul v-if="snapshot?.topPages.length" class="pages">
-          <li v-for="p in snapshot.topPages" :key="p.path">
-            <div class="page-row">
-              <span class="path" dir="ltr" :title="p.path">{{ p.path }}</span>
-              <span class="n tabular">{{ nf.format(p.users) }}</span>
-            </div>
-            <div class="bar"><i :style="{ width: `${(p.users / maxUsers) * 100}%` }" /></div>
-          </li>
-        </ul>
-        <div v-else class="empty"><Activity :size="30" /><span>هنوز صفحه‌ی فعالی دیده نشده.</span></div>
-      </section>
-
-      <!-- Install -->
-      <section class="card install" aria-labelledby="install-h">
-        <header class="card-head">
-          <div>
-            <h3 id="install-h" class="card-title">نصب SDK روی سایت</h3>
-            <p class="muted">این کد را قبل از بسته شدن <code dir="ltr">&lt;/body&gt;</code> بگذارید. کلید نوشتن عمومی است و فقط اجازه‌ی ارسال رویداد می‌دهد.</p>
-          </div>
-          <button type="button" class="copy" @click="copy">
-            <component :is="copied ? Check : Copy" :size="17" />{{ copied ? 'کپی شد' : 'کپی' }}
-          </button>
-        </header>
-        <pre dir="ltr" class="code"><code>{{ snippet }}</code></pre>
-        <p class="muted">تا وقتی User رضایت ندهد (<code dir="ltr">setConsent</code>) هیچ رویدادی ارسال نمی‌شود.</p>
-      </section>
-    </div>
+    <SalesDashboard v-if="sales" :data="sales" :example="example" />
+    <section v-else class="dash-section" aria-labelledby="sales-heading">
+      <header class="dash-section-head"><h2 id="sales-heading">عملکرد فروش پاستیل</h2></header>
+      <div class="dash-card unavailable">
+        <p v-if="salesState === 'loading'" role="status">در حال دریافت دادهٔ فروش…</p>
+        <template v-else>
+          <div><h3>گزارش فروش در دسترس نیست</h3><p>{{ salesMessage }}</p></div>
+          <button type="button" class="dash-button" @click="loadSales">تلاش دوباره</button>
+        </template>
+      </div>
+    </section>
   </div>
 </template>
 
 <script setup lang="ts">
-import { Activity, Check, Copy } from 'lucide-vue-next'
-import type { Overview } from '~/composables/useBusiness'
+import { FlaskConical, Route } from 'lucide-vue-next'
+import { dashboardBehaviorSample, dashboardSalesSample } from '~/data/dashboard-sample'
+import type { ProductAnalytics, SalesReport } from '~/utils/dashboard'
 
 definePageMeta({ title: 'نمای کلی' })
+type DataState = 'loading' | 'ready' | 'error'
+const route = useRoute()
+const example = computed(() => route.query.sample === '1')
+const hours = ref(24)
+const behavior = shallowRef<ProductAnalytics>()
+const sales = shallowRef<SalesReport>()
+const behaviorState = ref<DataState>('loading')
+const salesState = ref<DataState>('loading')
+const behaviorMessage = ref('')
+const salesMessage = ref('')
+let behaviorRequest: AbortController | undefined
+let salesRequest: AbortController | undefined
 
-const nf = new Intl.NumberFormat('fa-IR')
-const { data: bizData, state: bizState, reload: bizReload } = useBusiness<Overview>('overview')
-const vendorTotal = computed(() => bizData.value?.vendors.reduce((n, v) => n + v.total, 0) ?? 0)
-const vendorVisible = computed(() => bizData.value?.vendors.reduce((n, v) => n + v.visible, 0) ?? 0)
-const { windowSeconds, snapshot, status, message, history, setWindow } = useLive()
-const config = useRuntimeConfig()
+const statusLabel = (state: DataState) => ({ loading: 'در حال بررسی', ready: 'متصل', error: 'در دسترس نیست' })[state]
+function errorInfo(error: unknown) {
+  const failure = error as { statusCode?: number; statusMessage?: string; data?: { statusMessage?: string } }
+  return { code: failure.data?.statusMessage ?? failure.statusMessage, status: failure.statusCode }
+}
 
-const windows = [
-  { label: '۱ دقیقه', value: 60 },
-  { label: '۵ دقیقه', value: 300 },
-  { label: '۱۵ دقیقه', value: 900 },
-]
-const windowLabel = computed(() => windows.find((w) => w.value === windowSeconds.value)?.label ?? '')
-const maxUsers = computed(() => Math.max(1, ...(snapshot.value?.topPages.map((p) => p.users) ?? [1])))
-const statusText = computed(() => ({ live: 'زنده', connecting: 'در حال اتصال…', error: 'قطع شد' })[status.value])
-const updatedAt = computed(() => (snapshot.value ? new Date(snapshot.value.at).toLocaleTimeString('fa-IR') : '—'))
-
-const snippet = computed(
-  () => `<script src="${config.public.sdkUrl}"><\/script>
-<script>
-  tarantula.init({
-    key: '${config.public.writeKey}',
-    endpoint: '${config.public.collectUrl}',
-  });
-  // After the visitor agrees to tracking:
-  // tarantula.setConsent('full');   // 'anonymous' | 'analytics' | 'full'
-<\/script>`,
-)
-
-const copied = ref(false)
-async function copy() {
+async function loadBehavior() {
+  behaviorRequest?.abort()
+  if (example.value) {
+    behavior.value = dashboardBehaviorSample
+    behaviorState.value = 'ready'
+    return
+  }
+  const request = new AbortController()
+  behaviorRequest = request
+  behavior.value = undefined
+  behaviorState.value = 'loading'
   try {
-    await navigator.clipboard.writeText(snippet.value)
-    copied.value = true
-    setTimeout(() => (copied.value = false), 1800)
-  } catch {
-    copied.value = false
+    const data = await $fetch<ProductAnalytics>('/api/product-analytics', { query: { hours: hours.value }, signal: request.signal })
+    if (!request.signal.aborted) {
+      behavior.value = data
+      behaviorState.value = 'ready'
+    }
+  } catch (error) {
+    if (request.signal.aborted) return
+    const { code, status } = errorInfo(error)
+    behaviorMessage.value = code === 'journey_event_limit'
+      ? 'حجم رویدادها از سقف گزارش بیشتر است. بازهٔ کوتاه‌تر را امتحان کن.'
+      : status === 401 ? 'کلید خواندن پروژه پذیرفته نشد.'
+        : status === 404 ? 'API متصل هنوز گزارش رفتار را ارائه نمی‌دهد.'
+          : 'کنسول نتوانست از API رویدادها داده بگیرد. وضعیت API و ClickHouse را بررسی کن.'
+    behaviorState.value = 'error'
   }
 }
+
+async function loadSales() {
+  salesRequest?.abort()
+  if (example.value) {
+    sales.value = dashboardSalesSample
+    salesState.value = 'ready'
+    return
+  }
+  const request = new AbortController()
+  salesRequest = request
+  sales.value = undefined
+  salesState.value = 'loading'
+  try {
+    const data = await $fetch<SalesReport>('/api/business/sales', { signal: request.signal })
+    if (!request.signal.aborted) {
+      sales.value = data
+      salesState.value = 'ready'
+    }
+  } catch (error) {
+    if (request.signal.aborted) return
+    const { code, status } = errorInfo(error)
+    salesMessage.value = code === 'business_not_connected' ? 'اتصال فقط‌خواندنی پایگاه‌دادهٔ پاستیل هنوز تنظیم نشده است.'
+      : status === 401 ? 'کلید خواندن پروژه پذیرفته نشد.'
+        : status === 404 ? 'API متصل هنوز گزارش فروش را ارائه نمی‌دهد.'
+          : 'کنسول نتوانست دادهٔ فروش را از API پاستیل بگیرد.'
+    salesState.value = 'error'
+  }
+}
+
+function load() {
+  void loadBehavior()
+  void loadSales()
+}
+onMounted(load)
+watch(example, load)
+watch(hours, loadBehavior)
+onBeforeUnmount(() => {
+  behaviorRequest?.abort()
+  salesRequest?.abort()
+})
 </script>
 
-<style scoped>
-.page { max-width: 1180px; margin-inline: auto; }
-.intro { margin-bottom: 22px; }
-.large-title { font-size: var(--t-large-title); font-weight: 900; line-height: 1.2; }
-.sub { margin-top: 4px; color: var(--label-2); font-size: var(--t-callout); }
-.sub strong { color: var(--tint-text); }
-
-.biz { display: grid; gap: 12px; margin-bottom: 16px; }
-.biz-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
-.kpi { padding: 18px 20px; display: grid; gap: 4px; color: inherit; text-decoration: none; }
-a.kpi { transition: transform 0.2s var(--ease), background-color 0.2s ease; }
-a.kpi:hover { background-color: var(--surface-2); }
-.kl { color: var(--label-2); font-size: var(--t-subhead); }
-.kv { font-size: 2.2rem; font-weight: 900; color: var(--tint); line-height: 1.15; }
-.kh { color: var(--label-3); font-size: var(--t-footnote); line-height: 1.6; }
-@media (max-width: 960px) { .biz-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 520px) { .biz-grid { grid-template-columns: minmax(0, 1fr); } }
-.grid { display: grid; grid-template-columns: 1.7fr 1fr; gap: 16px; }
-/* Grid items may shrink below their content, so long code lines scroll inside the card instead of widening the page. */
-.grid > * { min-width: 0; }
-.hero { grid-row: span 1; }
-.install { grid-column: 1 / -1; }
-.card { padding: 24px; display: flex; flex-direction: column; gap: 14px; }
-.card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-.card-title { font-size: var(--t-headline); font-weight: 800; }
-.muted { color: var(--label-2); font-size: var(--t-subhead); line-height: 1.6; }
-.muted strong { color: var(--label); }
-.sep { margin-inline: 6px; color: var(--label-4); }
-
-.count-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.big { font-size: clamp(4.5rem, 11vw, 7.5rem); font-weight: 900; line-height: 1; color: var(--tint); letter-spacing: -0.02em; }
-.status { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: var(--r-pill); background: rgb(255 255 255 / 0.07); color: var(--label-2); font-size: var(--t-footnote); font-weight: 700; }
-.status .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--warn); }
-.status.live { color: var(--ok); background: rgb(48 209 88 / 0.12); }
-.status.live .dot { background: var(--ok); animation: pulse 1.8s infinite; }
-.status.error { color: var(--bad); background: rgb(255 69 58 / 0.12); }
-.status.error .dot { background: var(--bad); }
-.error { padding: 12px 14px; border-radius: var(--r-md); background: rgb(255 69 58 / 0.12); color: #ff9b94; font-size: var(--t-subhead); }
-@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgb(48 209 88 / 0.6); } 70% { box-shadow: 0 0 0 9px rgb(48 209 88 / 0); } 100% { box-shadow: 0 0 0 0 rgb(48 209 88 / 0); } }
-
-.pages { margin: 0; padding: 0; list-style: none; display: grid; gap: 14px; }
-.page-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-size: var(--t-callout); }
-.n { font-weight: 800; color: var(--tint-text); font-size: var(--t-callout); }
-.bar { height: 6px; margin-top: 8px; border-radius: 3px; background: rgb(255 255 255 / 0.08); overflow: hidden; }
-.bar i { display: block; height: 100%; border-radius: 3px; background: var(--tint); transition: width 0.6s var(--ease); }
-.empty { display: grid; justify-items: center; gap: 10px; padding: 28px 8px; color: var(--label-3); font-size: var(--t-subhead); }
-
-.copy { display: inline-flex; align-items: center; gap: 8px; min-height: var(--target); padding-inline: 18px; border-radius: var(--r-pill); background: var(--tint); color: var(--on-tint); font-weight: 800; font-size: var(--t-subhead); transition: background-color 0.2s ease, transform 0.2s var(--ease); }
-.copy:hover { background: var(--tint-text); }
-.copy:active { transform: scale(0.97); }
-.code { margin: 0; padding: 16px 18px; border-radius: var(--r-md); background: #000; border: 1px solid var(--separator-soft); overflow-x: auto; font-size: var(--t-footnote); line-height: 1.7; color: #ffd9bd; font-family: ui-monospace, 'Cascadia Code', Consolas, monospace; }
-code { font-family: ui-monospace, 'Cascadia Code', Consolas, monospace; font-size: 0.9em; background: rgb(255 255 255 / 0.08); padding: 1px 6px; border-radius: 6px; }
-
-@media (max-width: 960px) { .grid { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 767px) { .card { padding: 18px; } .large-title { font-size: var(--t-title-1); } }
+<style>
+.dashboard { --dashboard-border: #29303c; --dashboard-surface: #151923; --dashboard-muted: #aeb8c7; --dashboard-accent: #ffad65; display: grid; gap: 20px; max-inline-size: 1450px; margin-inline: auto; min-inline-size: 0; }
+.dashboard-intro, .dash-section-head, .dash-head, .dash-status, .dash-actions { display: flex; align-items: center; gap: 10px; }
+.dashboard-intro, .dash-section-head { justify-content: space-between; flex-wrap: wrap; }
+.dashboard-intro h2 { font-size: clamp(1.7rem, 3vw, 2.45rem); line-height: 1.15; margin-block-end: 6px; }
+.dashboard-intro p, .dash-section-head p, .dash-head p, .unavailable p { font-size: .83rem; color: var(--dashboard-muted); line-height: 1.6; margin-block-start: 4px; }
+.dash-actions, .dash-status { flex-wrap: wrap; }
+.dash-button, .dash-input { min-block-size: var(--target); padding: 6px 11px; border: 1px solid var(--dashboard-border); border-radius: 9px; background: #1d2430; color: var(--label); font: inherit; font-size: .8rem; }
+.dash-button { display: inline-flex; gap: 6px; align-items: center; font-weight: 750; }
+.dash-button:hover { border-color: var(--dashboard-accent); }
+.dash-button.primary { background: var(--dashboard-accent); color: #141414; }
+.dash-status { padding: 9px 12px; border-block: 1px solid var(--dashboard-border); font-size: .78rem; color: var(--dashboard-muted); }
+.dash-status.sample { color: #ffd1ab; background: #2a1e18; border-color: #664830; border-radius: 8px; }
+.dash-status > span { display: inline-flex; align-items: center; gap: 7px; padding-inline-end: 12px; }
+.dash-status i { border-radius: 50%; inline-size: 7px; block-size: 7px; background: #e2be79; }
+.dash-status i[data-state='ready'] { background: #61d8b8; }
+.dash-status i[data-state='error'] { background: #e48a79; }
+.dash-section { display: grid; min-inline-size: 0; gap: 12px; }
+.dash-section-head h2 { font-size: 1.23rem; }
+.dash-section-head label { color: var(--dashboard-muted); font-size: .78rem; display: flex; align-items: center; gap: 8px; }
+.dash-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px; }
+.dash-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.dash-card { background: var(--dashboard-surface); border: 1px solid var(--dashboard-border); border-radius: 12px; min-inline-size: 0; }
+.dash-head { justify-content: space-between; flex-wrap: wrap; align-items: start; padding: 13px 15px 9px; }
+.dash-head h3, .unavailable h3 { font-size: .94rem; }
+.dash-head a { display: inline-flex; align-items: center; gap: 4px; color: var(--dashboard-accent); font-size: .78rem; min-block-size: 34px; }
+.dash-note { padding: 7px 15px 10px; color: var(--dashboard-muted); font-size: .77rem; line-height: 1.55; }
+.dash-note:empty { display: none; }
+.dash-bar { block-size: 7px; overflow: hidden; border-radius: 4px; background: #273144; }
+.dash-bar i { display: block; block-size: 100%; background: #eaae79; }
+.dash-details summary { padding: 10px 15px; color: var(--dashboard-muted); cursor: pointer; font-size: .78rem; }
+.dash-table-wrap { overflow: auto; padding: 0 12px; }
+.dash-table { border-collapse: collapse; inline-size: 100%; font-size: .8rem; }
+.dash-table :is(th,td) { text-align: start; padding: 9px; white-space: nowrap; border-block-end: 1px solid var(--dashboard-border); }
+.dash-table thead th { background: #1f2836; color: #d3dae7; }
+.unavailable { padding: 16px; display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+@media (max-width: 860px) { .dash-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .dash-section-head, .unavailable { align-items: start; flex-wrap: wrap; } .dash-table-wrap { padding: 0 8px; } }
 </style>

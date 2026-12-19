@@ -1,15 +1,16 @@
 <template>
   <nav class="tabbar glass" :class="{ compact }" aria-label="ناوبری سریع">
-    <NuxtLink to="/" class="tab" active-class="active"><LayoutDashboard :size="22" /><span>نمای کلی</span></NuxtLink>
-    <button type="button" class="tab" @click="emit('search')"><Search :size="22" /><span>جستجو</span></button>
-    <button type="button" class="tab" @click="emit('menu')"><Menu :size="22" /><span>منو</span></button>
+    <NuxtLink to="/" class="tab" active-class="active" aria-label="نمای کلی"><LayoutDashboard :size="22" /><span>نمای کلی</span></NuxtLink>
+    <NuxtLink to="/explore" class="tab" active-class="active" aria-label="کاوش داده‌ها"><Database :size="22" /><span>کاوش</span></NuxtLink>
+    <NuxtLink to="/journey" class="tab" active-class="active" aria-label="مسیر کاربران"><Route :size="22" /><span>مسیر</span></NuxtLink>
+    <button type="button" class="tab" aria-label="منو" @click="emit('menu')"><Menu :size="22" /><span>منو</span></button>
   </nav>
 </template>
 
 <script setup lang="ts">
-import { LayoutDashboard, Menu, Search } from 'lucide-vue-next'
+import { Database, LayoutDashboard, Menu, Route } from 'lucide-vue-next'
 
-const emit = defineEmits<{ menu: []; search: [] }>()
+const emit = defineEmits<{ menu: [] }>()
 
 // iOS 26 tab bars shrink while scrolling down to favour content, and expand again on scroll up.
 const compact = ref(false)

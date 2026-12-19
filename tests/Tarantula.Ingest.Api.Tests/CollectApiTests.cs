@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -30,9 +31,32 @@ public sealed class CollectApiTests : IClassFixture<CollectApiTests.Factory>
 
                 services.AddSingleton<IEventStore>(Store);
                 services.AddSingleton<ILiveStatsReader>(Live);
+                services.AddSingleton<IJourneyEventReader>(Journey);
             });
 
         public FakeLive Live { get; } = new();
+        public FakeJourney Journey { get; } = new();
+    }
+
+    public sealed class FakeJourney : IJourneyEventReader
+    {
+        public IReadOnlyList<JourneyEvent> Events { get; set; } = [];
+
+        public async IAsyncEnumerable<JourneyEvent> ReadAsync(
+            string projectId, DateTimeOffset from, DateTimeOffset until, int limit,
+            [EnumeratorCancellation] CancellationToken cancellationToken, bool includeGeometry = false, ExperimentEventFilter? experiment = null)
+        {
+            Assert.Equal("demo", projectId);
+            await Task.CompletedTask;
+            foreach (var row in Events.Where(row => row.OccurredAt >= from && row.OccurredAt < until)
+                         .Where(row => experiment is null || row.ExperimentVariant is not null || row.Name == experiment.Goal)
+                         .OrderBy(row => row.SessionId).ThenBy(row => row.AnonymousId)
+                         .ThenBy(row => row.OccurredAt).Take(limit))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                yield return row;
+            }
+        }
     }
 
     public sealed class FakeLive : ILiveStatsReader

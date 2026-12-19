@@ -1,4 +1,17 @@
-export type BusinessState = 'loading' | 'ready' | 'not_connected' | 'error'
+import { computed, onBeforeUnmount, onMounted, ref, unref, watch, type Ref } from 'vue'
+import { useRoute } from 'vue-router'
+
+export type BusinessState = 'loading' | 'ready' | 'not_connected' | 'offline' | 'unauthorized' | 'unsupported' | 'error'
+
+export function businessFailure(failure: unknown): BusinessState {
+  const error = failure as { statusMessage?: string; statusCode?: number; data?: { statusMessage?: string } } | undefined
+  const code = error?.data?.statusMessage ?? error?.statusMessage
+  if (code === 'business_not_connected') return 'not_connected'
+  if (error?.statusCode === 401 || error?.statusCode === 403) return 'unauthorized'
+  if (error?.statusCode === 404) return 'unsupported'
+  if (code === 'api_unreachable' || error?.statusCode === 502 || error?.statusCode === 504) return 'offline'
+  return 'error'
+}
 
 export interface VendorKindCount { kind: VendorKindName; total: number; visible: number }
 export interface Sales { count: number; amount: number; siteShare: number }
@@ -75,21 +88,42 @@ export const SOURCE_LABEL: Record<string, string> = {
  * Loads one section of the business data through the console's own server route.
  * The data is somebody else's production system, so it is loaded once per visit, not polled.
  */
-export function useBusiness<T>(section: 'overview' | 'users' | 'vendors', query?: Ref<Record<string, string>> | Record<string, string>) {
+export function useBusiness<T>(
+  section: 'overview' | 'users' | 'vendors' | 'sales',
+  query?: Ref<Record<string, string>> | Record<string, string>,
+  sample?: T,
+) {
   const data = ref<T | null>(null) as Ref<T | null>
   const state = ref<BusinessState>('loading')
+  const route = useRoute()
+  const example = computed(() => sample !== undefined && route.query.example === '1')
+  let pending: AbortController | undefined
 
   async function load() {
+    pending?.abort()
+    if (example.value && sample !== undefined) {
+      data.value = sample
+      state.value = 'ready'
+      return
+    }
+
+    const request = new AbortController()
+    pending = request
+    data.value = null
     state.value = 'loading'
     try {
-      data.value = await $fetch<T>(`/api/business/${section}`, { query: unref(query) })
-      state.value = 'ready'
-    } catch (e) {
-      const err = e as { statusMessage?: string; statusCode?: number }
-      state.value = err.statusMessage === 'business_not_connected' ? 'not_connected' : 'error'
+      const response = await $fetch<T>(`/api/business/${section}`, { query: unref(query), signal: request.signal })
+      if (!request.signal.aborted) {
+        data.value = response
+        state.value = 'ready'
+      }
+    } catch (error) {
+      if (!request.signal.aborted) state.value = businessFailure(error)
     }
   }
 
   onMounted(load)
-  return { data, state, reload: load }
+  watch(example, load)
+  onBeforeUnmount(() => pending?.abort())
+  return { data, state, reload: load, example }
 }

@@ -27,18 +27,11 @@
     </template>
 
     <!-- finished page -->
-    <NuxtLink v-else-if="item.to && !item.soon" :to="item.to" class="row" :class="{ rail: !expanded }" active-class="active" :title="expanded ? undefined : item.title">
+    <NuxtLink v-else-if="item.to" :to="item.to" class="row" :class="{ rail: !expanded }" active-class="active" :title="expanded ? undefined : item.title">
       <span class="icon"><component :is="item.icon" :size="21" :stroke-width="2" /></span>
       <Transition name="label"><span v-if="expanded" class="label">{{ item.title }}</span></Transition>
     </NuxtLink>
 
-    <!-- not built yet -->
-    <div v-else class="row soon" :class="{ rail: !expanded }" aria-disabled="true" :title="expanded ? undefined : `${item.title} (به‌زودی)`">
-      <span class="icon"><component :is="item.icon" :size="21" :stroke-width="2" /></span>
-      <Transition name="label">
-        <span v-if="expanded" class="label">{{ item.title }}<em>به‌زودی</em></span>
-      </Transition>
-    </div>
   </div>
 </template>
 
@@ -101,19 +94,6 @@ watch(
 .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chev { margin-inline-end: 12px; color: var(--label-3); transition: transform 0.3s var(--ease); flex: 0 0 auto; }
 .chev.flip { transform: rotate(180deg); }
-
-.soon { cursor: default; color: var(--label-3); }
-.soon:hover { background: transparent; color: var(--label-3); }
-.soon em {
-  margin-inline-start: 8px;
-  padding: 2px 8px;
-  border-radius: var(--r-pill);
-  background: rgb(255 255 255 / 0.08);
-  color: var(--label-3);
-  font-size: var(--t-caption);
-  font-style: normal;
-  font-weight: 600;
-}
 
 .children { margin: 2px 22px 6px 0; padding-inline-end: 10px; border-inline-end: 1px solid var(--separator-soft); }
 .children .row { min-height: 42px; font-size: var(--t-subhead); font-weight: 500; }

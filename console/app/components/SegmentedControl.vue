@@ -14,9 +14,9 @@
   </div>
 </template>
 
-<script setup lang="ts">
-const props = defineProps<{ modelValue: number; options: { label: string; value: number }[]; label: string }>()
-const emit = defineEmits<{ 'update:modelValue': [value: number] }>()
+<script setup lang="ts" generic="T extends string | number">
+const props = defineProps<{ modelValue: T; options: { label: string; value: T }[]; label: string }>()
+const emit = defineEmits<{ 'update:modelValue': [value: T] }>()
 const index = computed(() => Math.max(0, props.options.findIndex((o) => o.value === props.modelValue)))
 </script>
 

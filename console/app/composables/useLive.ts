@@ -14,6 +14,7 @@ export interface LiveSnapshot {
 export type LiveStatus = 'connecting' | 'live' | 'error'
 
 const SAMPLES = 60
+const SNAPSHOT_TIMEOUT_MS = 12_000
 
 /**
  * One shared live connection for the whole console. The browser talks to the console's own server
@@ -27,8 +28,21 @@ export function useLive() {
   const history = useState<number[]>('live-history', () => [])
 
   let source: EventSource | null = null
+  let deadline: ReturnType<typeof setTimeout> | undefined
+
+  function unavailable() {
+    status.value = 'error'
+    snapshot.value = null
+    message.value = 'در حال حاضر داده‌ای از پایش زنده دریافت نمی‌شود.'
+  }
+
+  function expectSnapshot() {
+    clearTimeout(deadline)
+    deadline = setTimeout(unavailable, SNAPSHOT_TIMEOUT_MS)
+  }
 
   function close() {
+    clearTimeout(deadline)
     source?.close()
     source = null
   }
@@ -37,33 +51,28 @@ export function useLive() {
     close()
     status.value = 'connecting'
     message.value = ''
+    snapshot.value = null
     history.value = []
 
     source = new EventSource(`/api/live/stream?window=${windowSeconds.value}`)
+    expectSnapshot()
     source.addEventListener('snapshot', (e) => {
       const data = JSON.parse((e as MessageEvent<string>).data) as LiveSnapshot
       snapshot.value = data
       status.value = 'live'
+      message.value = ''
       history.value = [...history.value, data.onlineUsers].slice(-SAMPLES)
+      expectSnapshot()
     })
     source.addEventListener('error', (e) => {
-      const data = (e as MessageEvent<string>).data
-      if (data) {
-        // A real error event from the API (for example a wrong read key).
-        status.value = 'error'
-        message.value = (JSON.parse(data) as { error: string }).error
+      clearTimeout(deadline)
+      unavailable()
+      if ((e as MessageEvent<string>).data) {
+        message.value = 'API نتوانست گزارش پایش زنده را بخواند.'
         close()
-      } else {
-        // The connection dropped; EventSource retries by itself.
-        status.value = 'connecting'
       }
     })
   }
 
-  function setWindow(seconds: number) {
-    windowSeconds.value = seconds
-    connect()
-  }
-
-  return { windowSeconds, snapshot, status, message, history, connect, close, setWindow }
+  return { windowSeconds, snapshot, status, message, history, connect, close }
 }

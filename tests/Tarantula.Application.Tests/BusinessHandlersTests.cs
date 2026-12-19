@@ -12,14 +12,23 @@ public class BusinessHandlersTests
             Task.FromResult<ProjectInfo?>(null);
 
         public Task<ProjectInfo?> FindByReadKeyAsync(string readKey, CancellationToken cancellationToken) =>
-            Task.FromResult(readKey == "secret" ? new ProjectInfo("p1", "Demo", []) : null);
+            Task.FromResult(readKey switch
+            {
+                "secret" => new ProjectInfo("p1", "Demo", []),
+                "other-secret" => new ProjectInfo("p2", "Other project", []),
+                _ => null
+            });
     }
 
     private sealed class FakeBusiness(bool connected, params VendorFacts[] vendors) : IBusinessReader
     {
         public int Calls { get; private set; }
+        public string ProjectId => "p1";
 
         public bool IsConnected => connected;
+        public Task CheckConnectionAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task<BusinessSqlResult> RunSqlPresetAsync(BusinessSqlPreset preset, int days, CancellationToken cancellationToken) =>
+            Task.FromResult(new BusinessSqlResult("SELECT 1", ["value"], [[1]]));
 
         public Task<BusinessOverview> GetOverviewAsync(CancellationToken cancellationToken)
         {
@@ -34,11 +43,28 @@ public class BusinessHandlersTests
             return Task.FromResult(new UsersReport(10, 4, 1, [], [], []));
         }
 
+        public Task<SalesReport> GetSalesAsync(CancellationToken cancellationToken)
+        {
+            Calls++;
+            return Task.FromResult(new SalesReport(new DateOnly(2026, 12, 17), [], null, 0));
+        }
+
         public Task<IReadOnlyList<VendorFacts>> GetVendorsAsync(CancellationToken cancellationToken)
         {
             Calls++;
             return Task.FromResult<IReadOnlyList<VendorFacts>>(vendors);
         }
+    }
+
+    [Fact]
+    public async Task Read_key_for_another_project_cannot_read_business_data()
+    {
+        var business = new FakeBusiness(true);
+        var result = await new GetVendorsReportHandler(new FakeRegistry(), business)
+            .HandleAsync(new GetVendorsReportQuery("other-secret", null), default);
+
+        Assert.Equal(ErrorKind.Forbidden, result.Error!.Kind);
+        Assert.Equal(0, business.Calls);
     }
 
     private static VendorFacts Vendor(

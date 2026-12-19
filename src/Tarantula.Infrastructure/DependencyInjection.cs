@@ -32,6 +32,7 @@ public static class DependencyInjection
                 PooledConnectionLifetime = TimeSpan.FromMinutes(5)
             });
         services.AddSingleton<IEventStore, ClickHouseEventStore>();
+        services.AddSingleton<IJourneyEventReader, ClickHouseJourneyEventReader>();
         services.AddSingleton<ClickHouseLiveStatsReader>();
         services.AddSingleton<ILiveStatsReader>(sp => new CachedLiveStatsReader(
             sp.GetRequiredService<ClickHouseLiveStatsReader>(), sp.GetRequiredService<TimeProvider>()));

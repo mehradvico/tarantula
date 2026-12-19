@@ -6,6 +6,9 @@ namespace Tarantula.Application.Business;
 public sealed record GetBusinessOverviewQuery(string ReadKey);
 
 public sealed record GetUsersReportQuery(string ReadKey);
+public sealed record GetSalesReportQuery(string ReadKey);
+public sealed record GetBusinessConnectionQuery(string ReadKey);
+public sealed record RunBusinessSqlQuery(string ReadKey, BusinessSqlPreset Preset, int Days);
 
 /// <param name="Kind">Optional filter: only Vendors of this kind.</param>
 public sealed record GetVendorsReportQuery(string ReadKey, VendorKind? Kind);
@@ -71,6 +74,11 @@ internal static class BusinessGate
             return new Error(ErrorKind.Unauthorized, "unknown_read_key", "Unknown read key.");
         }
 
+        if (!string.Equals(project.Id, reader.ProjectId, StringComparison.Ordinal))
+        {
+            return new Error(ErrorKind.Forbidden, "business_wrong_project", "Business data belongs to another project.");
+        }
+
         return reader.IsConnected
             ? null
             : new Error(ErrorKind.Unavailable, "business_not_connected", "No business database is connected to Tarantula.");
@@ -100,6 +108,43 @@ public sealed class GetUsersReportHandler(IProjectRegistry projects, IBusinessRe
         return await BusinessGate.CheckAsync(projects, reader, query.ReadKey, cancellationToken) is { } error
             ? Result<UsersReport>.Failure(error)
             : Result<UsersReport>.Success(await reader.GetUsersReportAsync(cancellationToken));
+    }
+}
+
+public sealed class GetSalesReportHandler(IProjectRegistry projects, IBusinessReader reader)
+    : IQueryHandler<GetSalesReportQuery, SalesReport>
+{
+    public async Task<Result<SalesReport>> HandleAsync(GetSalesReportQuery query, CancellationToken cancellationToken) =>
+        await BusinessGate.CheckAsync(projects, reader, query.ReadKey, cancellationToken) is { } error
+            ? Result<SalesReport>.Failure(error)
+            : Result<SalesReport>.Success(await reader.GetSalesAsync(cancellationToken));
+}
+
+public sealed class GetBusinessConnectionHandler(IProjectRegistry projects, IBusinessReader reader)
+    : IQueryHandler<GetBusinessConnectionQuery, BusinessConnectionStatus>
+{
+    public async Task<Result<BusinessConnectionStatus>> HandleAsync(GetBusinessConnectionQuery query, CancellationToken cancellationToken)
+    {
+        if (await BusinessGate.CheckAsync(projects, reader, query.ReadKey, cancellationToken) is { } error)
+            return Result<BusinessConnectionStatus>.Failure(error);
+
+        await reader.CheckConnectionAsync(cancellationToken);
+        return Result<BusinessConnectionStatus>.Success(new("connected"));
+    }
+}
+
+public sealed class RunBusinessSqlHandler(IProjectRegistry projects, IBusinessReader reader)
+    : IQueryHandler<RunBusinessSqlQuery, BusinessSqlResult>
+{
+    public async Task<Result<BusinessSqlResult>> HandleAsync(RunBusinessSqlQuery query, CancellationToken cancellationToken)
+    {
+        if (await BusinessGate.CheckAsync(projects, reader, query.ReadKey, cancellationToken) is { } error)
+            return Result<BusinessSqlResult>.Failure(error);
+
+        if (!Enum.IsDefined(query.Preset) || query.Days is < 1 or > 90)
+            return Result<BusinessSqlResult>.Failure(ErrorKind.Validation, "invalid_sql_preset", "Choose a prepared report and a period from 1 to 90 days.");
+
+        return Result<BusinessSqlResult>.Success(await reader.RunSqlPresetAsync(query.Preset, query.Days, cancellationToken));
     }
 }
 

@@ -1,0 +1,32 @@
+.data-tool { display: grid; gap: 16px; max-inline-size: 1260px; margin-inline: auto; }
+.data-tool h2 { font-size: var(--t-large-title); }
+.data-tool p { color: var(--label-2); line-height: 1.65; }
+.data-tool .panel { display: grid; gap: 12px; padding: 18px; min-inline-size: 0; }
+.data-tool .panel h3 { font-size: var(--t-headline); }
+.data-tool .actions { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.data-tool .actions label { display: grid; gap: 4px; min-inline-size: 0; font-size: .86rem; }
+.data-tool :is(button.tool-button, a.tool-button, select) { display: inline-flex; align-items: center; gap: 6px; min-block-size: 44px; padding-inline: 12px; border: 1px solid var(--separator-soft); border-radius: var(--r-md); background: var(--surface-3); color: var(--label); font: inherit; max-inline-size: 100%; }
+.data-tool button.tool-button:disabled { opacity: .5; }
+.data-tool :is(button.tool-button, a.tool-button):hover:not(:disabled) { border-color: var(--tint); }
+.data-tool .failure { color: #ffa89a; }
+.data-tool .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 14px; align-items: start; }
+.data-tool bdi, .data-tool dd { overflow-wrap: anywhere; }
+@media (max-width: 760px) { .data-tool .split { grid-template-columns: 1fr; } }
+.workspace-page { max-inline-size: 1380px; margin-inline: auto; display: grid; gap: 16px; }
+.workspace-heading, .workspace-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.workspace-heading { justify-content: space-between; }
+.workspace-heading p, .workspace-panel p { margin-block: 4px; color: var(--text-muted, #9ca3af); }
+.workspace-panel { padding: clamp(12px, 2vw, 22px); min-inline-size: 0; }
+.workspace-list { display: grid; gap: 8px; }
+.workspace-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 470px), 1fr)); gap: 12px; }
+.workspace-fields { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
+.workspace-panel form, .workspace-form { display: grid; gap: 12px; }
+.workspace-panel label { display: grid; gap: 4px; }
+.workspace-panel :is(input:not([type=checkbox]), textarea, select), .workspace-button {
+  border: 1px solid var(--border, #333); background: var(--surface-2, #202020); color: inherit;
+  padding: 8px 11px; border-radius: 8px; min-block-size: 38px; min-inline-size: 0;
+}
+.workspace-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; inline-size: fit-content; }
+.workspace-button.primary { background: #d3eaff; color: #0c1826; }
+.workspace-button:disabled { opacity: .55; cursor: default; }
+.workspace-panel button:focus-visible, .workspace-panel a:focus-visible, .workspace-button:focus-visible { outline: 2px solid #65baff; outline-offset: 3px; }

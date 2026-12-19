@@ -1,9 +1,15 @@
 import type { TarantulaClient } from './client';
+import { campaignProperties } from './campaign';
 import { type ClickPoint, type ElementLike, isRageClick, newScrollMilestones, selectorFor } from './heatmap';
 import { startHeartbeat } from './heartbeat';
 import type { AutocaptureOptions } from './types';
 
 const SCROLL_THROTTLE_MS = 250;
+const ERROR_THROTTLE_MS = 10000;
+
+export function capturePageview(client: TarantulaClient, location: Pick<Location, 'pathname' | 'href'>) {
+  client.track('$pageview', { path: location.pathname, ...campaignProperties(location.href) });
+}
 
 /** Hooks page views, clicks (for heatmaps), scroll depth and page-leave flushing. Returns a function that removes them. */
 export function installAutocapture(
@@ -15,7 +21,7 @@ export function installAutocapture(
   const cleanups: Array<() => void> = [];
 
   if (options.pageviews !== false) {
-    const view = () => client.track('$pageview', { path: win.location.pathname });
+    const view = () => capturePageview(client, win.location);
     view();
 
     // Single-page apps change the address without reloading, so hook the History API too.
@@ -73,7 +79,7 @@ export function installAutocapture(
       last = now;
       const root = doc.documentElement;
       for (const depth of newScrollMilestones(win.scrollY, win.innerHeight, root.scrollHeight, reached)) {
-        client.track('$scroll', { depth, path: win.location.pathname });
+        client.track('$scroll', { depth, viewportWidth: win.innerWidth, path: win.location.pathname });
       }
     };
     const onNavigate = () => {
@@ -84,6 +90,30 @@ export function installAutocapture(
     cleanups.push(() => {
       win.removeEventListener('scroll', onScroll);
       win.removeEventListener('popstate', onNavigate);
+    });
+  }
+
+  if (options.errors !== false) {
+    const trackError = (name: string) => {
+      let lastPath = '';
+      let lastAt = -Infinity;
+      return () => {
+        if (client.getConsent() === 'none') return;
+        const path = win.location.pathname;
+        const now = win.performance.now();
+        if (path === lastPath && now - lastAt < ERROR_THROTTLE_MS) return;
+        lastPath = path;
+        lastAt = now;
+        client.track(name);
+      };
+    };
+    const onError = trackError('$javascript_error');
+    const onRejection = trackError('$unhandled_rejection');
+    win.addEventListener('error', onError);
+    win.addEventListener('unhandledrejection', onRejection);
+    cleanups.push(() => {
+      win.removeEventListener('error', onError);
+      win.removeEventListener('unhandledrejection', onRejection);
     });
   }
 

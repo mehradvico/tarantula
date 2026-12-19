@@ -40,9 +40,11 @@ services:
       - "127.0.0.1:${TARANTULA_PORT:-5080}:8080"
     environment:
       TZ: Asia/Tehran
-      Tarantula__ClickHouse__ConnectionString: Host=clickhouse;Port=8123;Username=default;Password=${CLICKHOUSE_PASSWORD}
+      Tarantula__ClickHouse__ConnectionString: ${TARANTULA_CLICKHOUSE_CONNECTION:-Host=clickhouse;Port=8123;Username=default;Password=${CLICKHOUSE_PASSWORD}}
+      Tarantula__ClickHouse__Database: ${TARANTULA_CLICKHOUSE_DATABASE:-tarantula}
+      Tarantula__ClickHouse__InitializeSchema: ${TARANTULA_CLICKHOUSE_INITIALIZE_SCHEMA:-true}
       Tarantula__ClickHouse__RetentionDays: ${RETENTION_DAYS:-180}
-      Tarantula__Projects__Items__0__Id: pastil
+      Tarantula__Projects__Items__0__Id: ${PASTIL_PROJECT_ID:-pastil}
       Tarantula__Projects__Items__0__Name: Pastil
       Tarantula__Projects__Items__0__WriteKey: ${PASTIL_WRITE_KEY:?set PASTIL_WRITE_KEY}
       Tarantula__Projects__Items__0__ReadKey: ${PASTIL_READ_KEY:?set PASTIL_READ_KEY}
@@ -50,6 +52,7 @@ services:
       Tarantula__Projects__Items__0__AllowedOrigins__1: ${PASTIL_ORIGIN_2:-https://pastil.pet}
       # Optional: the read-only Pastil business database. Empty = Users/Vendors pages say "not connected".
       Pastil__ConnectionString: ${PASTIL_READONLY_CONNECTION:-}
+      Pastil__ProjectId: ${PASTIL_PROJECT_ID:-pastil}
 
 volumes:
   clickhouse-data:

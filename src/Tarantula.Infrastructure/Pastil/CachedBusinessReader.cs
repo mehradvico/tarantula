@@ -11,13 +11,18 @@ public sealed class CachedBusinessReader(IBusinessReader inner, TimeProvider clo
     internal static readonly TimeSpan Ttl = TimeSpan.FromSeconds(60);
 
     private readonly Slot<BusinessOverview> _overview = new();
+    private readonly Slot<SalesReport> _sales = new();
     private readonly Slot<UsersReport> _users = new();
     private readonly Slot<IReadOnlyList<VendorFacts>> _vendors = new();
 
+    public string ProjectId => inner.ProjectId;
     public bool IsConnected => inner.IsConnected;
 
     public Task<BusinessOverview> GetOverviewAsync(CancellationToken cancellationToken) =>
         _overview.GetAsync(inner.GetOverviewAsync, clock, cancellationToken);
+
+    public Task<SalesReport> GetSalesAsync(CancellationToken cancellationToken) =>
+        _sales.GetAsync(inner.GetSalesAsync, clock, cancellationToken);
 
     public Task<UsersReport> GetUsersReportAsync(CancellationToken cancellationToken) =>
         _users.GetAsync(inner.GetUsersReportAsync, clock, cancellationToken);
@@ -25,9 +30,15 @@ public sealed class CachedBusinessReader(IBusinessReader inner, TimeProvider clo
     public Task<IReadOnlyList<VendorFacts>> GetVendorsAsync(CancellationToken cancellationToken) =>
         _vendors.GetAsync(inner.GetVendorsAsync, clock, cancellationToken);
 
+    public Task CheckConnectionAsync(CancellationToken cancellationToken) => inner.CheckConnectionAsync(cancellationToken);
+
+    public Task<BusinessSqlResult> RunSqlPresetAsync(BusinessSqlPreset preset, int days, CancellationToken cancellationToken) =>
+        inner.RunSqlPresetAsync(preset, days, cancellationToken);
+
     public void Dispose()
     {
         _overview.Dispose();
+        _sales.Dispose();
         _users.Dispose();
         _vendors.Dispose();
     }

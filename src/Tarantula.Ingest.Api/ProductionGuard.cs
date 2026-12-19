@@ -15,7 +15,10 @@ internal static class ProductionGuard
     public static void EnsureNoDevelopmentSecrets(IServiceProvider services)
     {
         var problems = new List<string>();
-        foreach (var project in services.GetRequiredService<IOptions<ProjectsOptions>>().Value.Items)
+        var projects = services.GetRequiredService<IOptions<ProjectsOptions>>().Value.Items;
+        var writeKeys = projects.Select(project => project.WriteKey).ToHashSet(StringComparer.Ordinal);
+        var readKeys = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var project in projects)
         {
             if (IsDev(project.WriteKey) || IsDev(project.ReadKey))
             {
@@ -25,6 +28,11 @@ internal static class ProductionGuard
             if (project.AllowedOrigins.Count == 0)
             {
                 problems.Add($"project '{project.Id}' has no AllowedOrigins (it would accept events from any website)");
+            }
+
+            if (!string.IsNullOrEmpty(project.ReadKey) && (writeKeys.Contains(project.ReadKey) || !readKeys.Add(project.ReadKey)))
+            {
+                problems.Add($"project '{project.Id}' reuses a read key as a second project key or as a public write key");
             }
         }
 

@@ -18,6 +18,11 @@ public sealed record VendorKindCount(VendorKind Kind, int Total, int Visible);
 public sealed record SalesSummary(int Count, long Amount, long SiteShare);
 
 public sealed record AbandonedCarts(int Count, long Amount);
+public sealed record SalesDay(DateOnly Day, int Orders, long Sales, int Reservations, long ReservationSales);
+public sealed record SalesReport(DateOnly Until, IReadOnlyList<SalesDay> Days, double? VendorRating, long RatingCount);
+public sealed record BusinessConnectionStatus(string Status);
+public enum BusinessSqlPreset { VendorsByCity, PaidOrdersByDay }
+public sealed record BusinessSqlResult(string Sql, IReadOnlyList<string> Columns, IReadOnlyList<object?[]> Rows);
 
 public sealed record BusinessOverview(
     int Users,
@@ -66,12 +71,16 @@ public sealed record VendorFacts(
 /// </summary>
 public interface IBusinessReader
 {
+    string ProjectId { get; }
     /// <summary>False when no business database is configured; the use cases then answer "not connected".</summary>
     bool IsConnected { get; }
 
     Task<BusinessOverview> GetOverviewAsync(CancellationToken cancellationToken);
+    Task<SalesReport> GetSalesAsync(CancellationToken cancellationToken);
 
     Task<UsersReport> GetUsersReportAsync(CancellationToken cancellationToken);
 
     Task<IReadOnlyList<VendorFacts>> GetVendorsAsync(CancellationToken cancellationToken);
+    Task CheckConnectionAsync(CancellationToken cancellationToken);
+    Task<BusinessSqlResult> RunSqlPresetAsync(BusinessSqlPreset preset, int days, CancellationToken cancellationToken);
 }

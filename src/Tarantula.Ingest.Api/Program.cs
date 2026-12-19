@@ -60,7 +60,9 @@ app.UseCors();
 app.UseRateLimiter();
 app.MapCollect();
 app.MapLive();
+app.MapJourney();
 app.MapBusiness();
+app.MapProject();
 
 app.Run();
 

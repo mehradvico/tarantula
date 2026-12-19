@@ -10,7 +10,7 @@
       <main id="content" class="content"><slot /></main>
     </div>
 
-    <MobileTabBar @menu="sheet = true" @search="openSearch" />
+    <MobileTabBar @menu="sheet = true" />
   </div>
 </template>
 
@@ -28,15 +28,11 @@ const expanded = computed({
   set: (v: boolean) => (userExpanded.value = v),
 })
 
-const { connect, close } = useLive()
+const { connect, close, windowSeconds } = useLive()
 
 function measure() {
   isPhone.value = window.innerWidth < 768
 }
-function openSearch() {
-  document.querySelector<HTMLButtonElement>('button[aria-label="جستجو"]')?.click()
-}
-
 onMounted(() => {
   measure()
   window.addEventListener('resize', measure)
@@ -47,6 +43,7 @@ onBeforeUnmount(() => {
   close()
 })
 watch(() => route.fullPath, () => (sheet.value = false))
+watch(windowSeconds, connect)
 </script>
 
 <style scoped>

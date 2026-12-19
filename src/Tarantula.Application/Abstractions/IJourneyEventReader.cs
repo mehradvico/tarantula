@@ -1,0 +1,17 @@
+namespace Tarantula.Application.Abstractions;
+
+public sealed record JourneyEvent(
+    string SessionId, string AnonymousId, string Name, string? Url, DateTimeOffset OccurredAt, string? Country = null,
+    CampaignTouch? Campaign = null, InteractionGeometry? Geometry = null, string? ExperimentVariant = null);
+
+public sealed record CampaignTouch(string Source, string Medium, string Campaign);
+public sealed record InteractionGeometry(double? X, double? Y, double? PageWidth, double? PageHeight, double? ViewportWidth, double? Depth);
+public sealed record ExperimentEventFilter(string Key, long Version, string Goal);
+
+public interface IJourneyEventReader
+{
+    /// <summary>Rows ordered by session, anonymous ID, and occurrence time. Read up to limit rows.</summary>
+    IAsyncEnumerable<JourneyEvent> ReadAsync(
+        string projectId, DateTimeOffset from, DateTimeOffset until, int limit, CancellationToken cancellationToken,
+        bool includeGeometry = false, ExperimentEventFilter? experiment = null);
+}

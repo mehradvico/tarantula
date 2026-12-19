@@ -1,0 +1,24 @@
+services:
+  console:
+    image: tarantula-console:0.4.0
+    build:
+      context: ..
+      dockerfile: console/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      api: { condition: service_started }
+    ports:
+      - "127.0.0.1:${TARANTULA_CONSOLE_PORT:-3100}:3000"
+    environment:
+      NUXT_WORKSPACE_FILE: /app/data/workspace.sqlite
+      NUXT_API_BASE: http://api:8080
+      NUXT_READ_KEY: ${PASTIL_READ_KEY:?set PASTIL_READ_KEY}
+      NUXT_ADMIN_ORIGIN: ${TARANTULA_ADMIN_ORIGIN:?set TARANTULA_ADMIN_ORIGIN to the HTTPS console origin}
+      NUXT_PUBLIC_COLLECT_URL: ${TARANTULA_ADMIN_ORIGIN:?set TARANTULA_ADMIN_ORIGIN}
+      NUXT_PUBLIC_WRITE_KEY: ${PASTIL_WRITE_KEY:?set PASTIL_WRITE_KEY}
+      NUXT_PUBLIC_METABASE_URL: ${TARANTULA_METABASE_URL:-}
+    volumes:
+      - console-data:/app/data
+
+volumes:
+  console-data:

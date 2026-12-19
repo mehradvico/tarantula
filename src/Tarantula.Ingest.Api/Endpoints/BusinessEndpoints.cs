@@ -1,4 +1,5 @@
 using Tarantula.Application.Abstractions;
+using System.Data.Common;
 using Tarantula.Application.Business;
 using Tarantula.Application.Common;
 using Tarantula.Ingest.Api.Contracts;
@@ -14,8 +15,11 @@ internal static class BusinessEndpoints
     public static IEndpointRouteBuilder MapBusiness(this IEndpointRouteBuilder app)
     {
         app.MapGet("/v1/business/overview", OverviewAsync).RequireCors(Program.ReadCorsPolicy).RequireRateLimiting(Program.ReadRateLimitPolicy);
+        app.MapGet("/v1/business/sales", SalesAsync).RequireCors(Program.ReadCorsPolicy).RequireRateLimiting(Program.ReadRateLimitPolicy);
         app.MapGet("/v1/business/users", UsersAsync).RequireCors(Program.ReadCorsPolicy).RequireRateLimiting(Program.ReadRateLimitPolicy);
         app.MapGet("/v1/business/vendors", VendorsAsync).RequireCors(Program.ReadCorsPolicy).RequireRateLimiting(Program.ReadRateLimitPolicy);
+        app.MapGet("/v1/business/status", StatusAsync).RequireCors(Program.ReadCorsPolicy).RequireRateLimiting(Program.ReadRateLimitPolicy);
+        app.MapGet("/v1/business/sql", SqlAsync).RequireCors(Program.ReadCorsPolicy).RequireRateLimiting(Program.ReadRateLimitPolicy);
         return app;
     }
 
@@ -24,6 +28,27 @@ internal static class BusinessEndpoints
 
     private static Task<IResult> UsersAsync(HttpContext http, IQueryHandler<GetUsersReportQuery, UsersReport> handler, CancellationToken ct) =>
         RunAsync(http, key => new GetUsersReportQuery(key), handler, r => r, ct);
+
+    private static Task<IResult> SalesAsync(HttpContext http, IQueryHandler<GetSalesReportQuery, SalesReport> handler, CancellationToken ct) =>
+        RunAsync(http, key => new GetSalesReportQuery(key), handler, r => r, ct);
+
+    private static Task<IResult> StatusAsync(HttpContext http, IQueryHandler<GetBusinessConnectionQuery, BusinessConnectionStatus> handler, CancellationToken ct) =>
+        RunAsync(http, key => new GetBusinessConnectionQuery(key), handler, r => r, ct);
+
+    private static Task<IResult> SqlAsync(HttpContext http, IQueryHandler<RunBusinessSqlQuery, BusinessSqlResult> handler, CancellationToken ct)
+    {
+        BusinessSqlPreset? preset = http.Request.Query["report"].ToString() switch
+        {
+            "vendors-by-city" => BusinessSqlPreset.VendorsByCity,
+            "paid-orders-by-day" => BusinessSqlPreset.PaidOrdersByDay,
+            _ => null
+        };
+        var days = 30;
+        if (preset is null || (http.Request.Query.TryGetValue("days", out var raw) && !int.TryParse(raw.ToString(), out days)))
+            return Task.FromResult(Failure(StatusCodes.Status400BadRequest, "invalid_sql_preset", "Choose a prepared SQL report."));
+
+        return RunAsync(http, key => new RunBusinessSqlQuery(key, preset.Value, days), handler, r => r, ct);
+    }
 
     private static async Task<IResult> VendorsAsync(HttpContext http, IQueryHandler<GetVendorsReportQuery, VendorsReport> handler, CancellationToken ct)
     {
@@ -54,7 +79,18 @@ internal static class BusinessEndpoints
             return Failure(StatusCodes.Status401Unauthorized, "missing_read_key", "Send the read key in the X-Tarantula-Read-Key header.");
         }
 
-        var result = await handler.HandleAsync(makeQuery(key), cancellationToken);
+        http.Response.Headers.CacheControl = "no-store";
+        Result<TResult> result;
+        try
+        {
+            result = await handler.HandleAsync(makeQuery(key), cancellationToken);
+        }
+        catch (Exception ex) when (ex is DbException or TimeoutException)
+        {
+            http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("BusinessEndpoints")
+                .LogWarning(ex, "Could not read the business source");
+            return Failure(StatusCodes.Status503ServiceUnavailable, "business_read_failed", "The read-only business source could not be queried.");
+        }
         return result.Error is { } error
             ? Failure(error.Kind switch
             {

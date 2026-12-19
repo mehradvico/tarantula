@@ -25,7 +25,7 @@
     </div>
 
     <div class="end">
-      <NuxtLink to="/" class="live" :class="status" :title="liveTitle" :aria-label="liveTitle">
+      <NuxtLink to="/live" class="live" :data-state="status" :title="liveTitle" :aria-label="liveTitle">
         <span class="dot" /><span class="live-text hide-sm">{{ liveLabel }}</span>
         <strong v-if="snapshot" class="live-count tabular">{{ nf.format(snapshot.onlineUsers) }}</strong>
       </NuxtLink>
@@ -40,46 +40,21 @@
         </div>
         <ul class="results">
           <li v-for="r in results" :key="r.id">
-            <button type="button" class="result" :disabled="r.soon" @click="go(r)">
-              <component :is="r.icon" :size="19" /><span>{{ r.title }}</span><em v-if="r.soon">به‌زودی</em>
+            <button type="button" class="result" @click="go(r)">
+              <component :is="r.icon" :size="19" /><span>{{ r.title }}</span>
             </button>
           </li>
           <li v-if="!results.length" class="none">موردی پیدا نشد</li>
         </ul>
       </GlassPopover>
-
-      <GlassPopover label="اعلان‌ها">
-        <template #trigger="{ open, toggle }">
-          <button type="button" class="icon-btn" :class="{ on: open }" aria-label="اعلان‌ها" title="اعلان‌ها" @click="toggle"><Bell :size="20" /></button>
-        </template>
-        <div class="pop-head"><div><strong>اعلان‌ها</strong><p>رویدادهای نیازمند بررسی</p></div></div>
-        <div class="empty"><BellOff :size="30" /><span>اعلان جدیدی وجود ندارد.</span></div>
-      </GlassPopover>
-
-      <GlassPopover label="حساب کاربری">
-        <template #trigger="{ open, toggle }">
-          <button type="button" class="profile" :class="{ on: open }" :aria-expanded="open" @click="toggle">
-            <span class="avatar">م</span>
-            <span class="who hide-sm"><strong>مدیر پلتفرم</strong><small>دسترسی کامل (محلی)</small></span>
-            <ChevronDown :size="15" class="chev hide-sm" :class="{ flip: open }" />
-          </button>
-        </template>
-        <div class="hero">
-          <span class="avatar big">م</span>
-          <strong>مدیر پلتفرم</strong>
-          <span class="role"><ShieldCheck :size="13" />دسترسی کامل (محلی)</span>
-        </div>
-        <ul class="menu">
-          <li><div class="menu-item soon"><Settings :size="19" /><span><strong>تنظیمات حساب</strong><small>به‌زودی</small></span></div></li>
-          <li><div class="menu-item soon"><LogOut :size="19" /><span><strong>خروج</strong><small>با افزودن ورود به حساب فعال می‌شود</small></span></div></li>
-        </ul>
-      </GlassPopover>
+      <button v-if="adminSession?.admin" type="button" class="icon-btn" aria-label="خروج از کنسول" :title="`خروج ${adminSession.admin.name}`" @click="signOut"><LogOut :size="18" /></button>
+      <span v-if="signOutError" class="signout-error" role="alert">خروج انجام نشد</span>
     </div>
   </header>
 </template>
 
 <script setup lang="ts">
-import { Bell, BellOff, ChevronDown, LogOut, Menu, Rocket, Search, Settings, ShieldCheck, Sparkles } from 'lucide-vue-next'
+import { ChevronDown, LogOut, Menu, Rocket, Search, Sparkles } from 'lucide-vue-next'
 import { APP_RELEASE_DATE, APP_VERSION, CHANGELOG } from '~/data/changelog'
 import { leafItems, type MenuItem } from '~/utils/menu'
 
@@ -87,11 +62,21 @@ defineProps<{ title: string }>()
 const emit = defineEmits<{ menu: [] }>()
 
 const { snapshot, status } = useLive()
+const adminSession = useState<{ mode: 'demo' | 'pastil'; admin: { name: string } | null } | null>('console-admin-session', () => null)
+const signOutError = ref(false)
+async function signOut() {
+  signOutError.value = false
+  try {
+    await $fetch('/api/auth/logout', { method: 'POST' })
+    adminSession.value = null
+    await navigateTo('/login')
+  } catch { signOutError.value = true }
+}
 const nf = new Intl.NumberFormat('fa-IR')
 
 const releaseDate = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { year: 'numeric', month: 'long', day: 'numeric' }).format(new Date(APP_RELEASE_DATE))
-const liveLabel = computed(() => ({ live: 'زنده', connecting: 'در حال اتصال', error: 'خطا' })[status.value])
-const liveTitle = computed(() => (status.value === 'live' ? 'Userهای آنلاین، همین لحظه' : liveLabel.value))
+const liveLabel = computed(() => ({ live: 'زنده', connecting: 'اتصال پایش زنده', error: 'پایش زنده قطع است' })[status.value])
+const liveTitle = computed(() => (status.value === 'live' ? 'کاربران آنلاین، همین لحظه' : liveLabel.value))
 
 const q = ref('')
 const searchInput = ref<HTMLInputElement | null>(null)
@@ -102,13 +87,13 @@ function focusSearch() {
   nextTick(() => setTimeout(() => searchInput.value?.focus(), 50))
 }
 function go(item: MenuItem) {
-  if (item.soon || !item.to) return
+  if (!item.to) return
   searchPop.value?.close()
   q.value = ''
   navigateTo(item.to)
 }
 function goFirst() {
-  const first = results.value.find((r) => !r.soon)
+  const first = results.value.find(r => r.to)
   if (first) go(first)
 }
 
@@ -138,6 +123,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
   border-radius: var(--r-xl);
 }
 .start, .end { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.signout-error { color: var(--bad); font-size: var(--t-caption); }
 .accent { width: 4px; height: 26px; border-radius: 2px; background: var(--tint); }
 .title { font-size: var(--t-title-2); font-weight: 800; letter-spacing: 0; white-space: nowrap; }
 
@@ -152,18 +138,11 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 
 .live { display: flex; align-items: center; gap: 8px; height: 40px; padding-inline: 14px; border-radius: var(--r-pill); background: rgb(255 255 255 / 0.06); border: 1px solid var(--separator-soft); font-size: var(--t-footnote); font-weight: 600; color: var(--label-2); }
 .live .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--warn); }
-.live.live .dot { background: var(--ok); animation: pulse 1.8s infinite; }
-.live.error .dot { background: var(--bad); }
+.live[data-state='live'] .dot { background: var(--ok); animation: pulse 1.8s infinite; }
+.live[data-state='error'] .dot { background: var(--bad); }
 .live-count { color: var(--tint-text); font-size: var(--t-callout); font-weight: 800; }
 @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgb(48 209 88 / 0.6); } 70% { box-shadow: 0 0 0 9px rgb(48 209 88 / 0); } 100% { box-shadow: 0 0 0 0 rgb(48 209 88 / 0); } }
 
-.profile { display: flex; align-items: center; gap: 10px; min-height: var(--target); padding: 4px 6px 4px 10px; border-radius: var(--r-pill); border: 1px solid transparent; }
-.profile:hover, .profile.on { background: rgb(255 255 255 / 0.07); border-color: var(--separator-soft); }
-.avatar { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--tint); color: var(--on-tint); font-weight: 900; }
-.avatar.big { width: 64px; height: 64px; font-size: 1.6rem; box-shadow: 0 0 0 3px rgb(255 255 255 / 0.25); }
-.who { display: flex; flex-direction: column; gap: 1px; text-align: start; }
-.who strong { font-size: var(--t-subhead); }
-.who small { color: var(--label-3); font-size: var(--t-caption); }
 
 /* popover content */
 .pop-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--separator-soft); }
@@ -176,7 +155,6 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 .group li { position: relative; padding-inline-start: 14px; color: var(--label-2); font-size: var(--t-subhead); line-height: 1.5; }
 .group li::before { content: ''; position: absolute; inset-inline-start: 0; top: 0.6em; width: 5px; height: 5px; border-radius: 50%; background: var(--label-4); }
 
-.empty { display: grid; justify-items: center; gap: 10px; padding: 36px 16px; color: var(--label-3); font-size: var(--t-subhead); }
 
 .search-box { position: relative; padding: 12px; border-bottom: 1px solid var(--separator-soft); }
 .search-box input { width: 100%; height: var(--target); padding-inline: 40px 12px; border-radius: var(--r-md); border: 1px solid var(--separator-soft); background: rgb(255 255 255 / 0.06); outline: none; font-size: var(--t-callout); }
@@ -186,18 +164,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 .result { display: flex; align-items: center; gap: 12px; width: 100%; min-height: var(--target); padding-inline: 12px; border-radius: var(--r-md); text-align: start; font-size: var(--t-callout); }
 .result:hover:not(:disabled) { background: var(--tint-fill); color: var(--tint-text); }
 .result:disabled { color: var(--label-3); cursor: default; }
-.result em { margin-inline-start: auto; padding: 2px 8px; border-radius: var(--r-pill); background: rgb(255 255 255 / 0.08); font-size: var(--t-caption); font-style: normal; }
 .none { padding: 20px; text-align: center; color: var(--label-3); font-size: var(--t-subhead); }
 
-.hero { display: grid; justify-items: center; gap: 8px; padding: 22px 16px 18px; text-align: center; background: radial-gradient(circle at 15% -10%, rgb(255 255 255 / 0.18), transparent 45%), linear-gradient(135deg, #b84a00, var(--tint) 55%, #b84a00); color: #fff; }
-.hero strong { font-size: var(--t-headline); }
-.role { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: var(--r-pill); background: rgb(0 0 0 / 0.25); font-size: var(--t-caption); font-weight: 700; }
-.menu { margin: 0; padding: 8px; list-style: none; display: grid; gap: 4px; }
-.menu-item { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 12px; border-radius: var(--r-md); }
-.menu-item.soon { color: var(--label-3); }
-.menu-item span { display: flex; flex-direction: column; gap: 2px; }
-.menu-item strong { font-size: var(--t-subhead); font-weight: 600; }
-.menu-item small { font-size: var(--t-caption); }
 
 @media (max-width: 767px) {
   .header { padding-inline: 10px; }

@@ -1,0 +1,16 @@
+:host { all: initial; }
+.tk-backdrop { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; padding: 16px; box-sizing: border-box; background: rgb(0 0 0 / 54%); }
+.tk-backdrop.banner { place-items: end center; padding-block-end: max(20px, env(safe-area-inset-bottom)); background: transparent; pointer-events: none; }
+.tk-message {
+  position: relative; pointer-events: auto; inline-size: min(100%, 460px); box-sizing: border-box;
+  color: #171d28; background: #fff; padding: 28px 20px 20px; border-radius: 14px;
+  font: 16px/1.65 system-ui, sans-serif; box-shadow: 0 12px 40px rgb(0 0 0 / 25%);
+}
+.tk-message h2 { margin: 0; padding-inline-end: 30px; font-size: 1.16rem; }
+.tk-message p { margin: 6px 0 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tk-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tk-message button { font: inherit; color: inherit; background: #f0f3f6; border: 0; padding: 7px 12px; min-block-size: 44px; border-radius: 8px; cursor: pointer; }
+.tk-message button:focus-visible { outline: 2px solid #1d66bc; outline-offset: 3px; }
+.tk-message .tk-primary { color: #fff; background: #195b9f; }
+.tk-message .tk-optout { background: transparent; text-decoration: underline; font-size: .83em; }
+.tk-message .tk-close { position: absolute; inset-block-start: 7px; inset-inline-end: 7px; display: grid; place-items: center; min-inline-size: 44px; padding: 0; }

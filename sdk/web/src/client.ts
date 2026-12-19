@@ -49,6 +49,10 @@ export class TarantulaClient {
     return this.consent;
   }
 
+  experimentSubject(): string | null {
+    return this.consent === 'analytics' || this.consent === 'full' ? this.persistentAnonymousId() : null;
+  }
+
   setConsent(next: Consent): void {
     this.consent = next;
     this.deps.store.set(CONSENT_KEY, next);

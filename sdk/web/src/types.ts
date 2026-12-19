@@ -5,6 +5,8 @@ export interface AutocaptureOptions {
   pageviews?: boolean;
   clicks?: boolean;
   scroll?: boolean;
+  /** Capture the kind of uncaught browser errors. Message, stack, and rejection details are omitted. */
+  errors?: boolean;
   /** Keeps readers counted as "online". On by default. */
   heartbeat?: boolean;
   heartbeatMs?: number;
@@ -22,7 +24,11 @@ export interface TarantulaOptions {
   flushIntervalMs?: number;
   maxBatchSize?: number;
   autocapture?: boolean | AutocaptureOptions;
+  experiments?: false | { endpoint?: string };
 }
+
+export interface ExperimentContext { country?: string; language?: string; appVersion?: string }
+export interface ExperimentAssignment { experiment: string; variant: string; revision: number }
 
 /** One event exactly as the server's /v1/collect expects it. */
 export interface WireEvent {

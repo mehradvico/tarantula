@@ -2,10 +2,11 @@
   <div class="page">
     <div class="intro">
       <h2 class="large-title">User</h2>
-      <p class="sub">از داده‌ی واقعی پاستیل؛ فقط شناسه و عدد، بدون نام و شماره</p>
+      <p class="sub">ثبت‌نام، منبع ورود و الگوی خرید</p>
     </div>
 
-    <BusinessState :state="state" @retry="reload" />
+    <SampleNotice v-if="example" />
+    <BusinessState :state="state" sample @retry="reload" />
 
     <template v-if="data">
       <div class="kpis">
@@ -17,10 +18,10 @@
       <div class="grid">
         <section class="card" aria-labelledby="signup-h">
           <h3 id="signup-h" class="card-title">ثبت‌نام ۳۰ روز اخیر</h3>
-          <div v-if="data.signups30Days.length" class="bars" role="img" :aria-label="`ثبت‌نام روزانه، بیشترین ${maxSignup}`">
-            <div v-for="d in data.signups30Days" :key="d.day" class="bar-col" :title="`${d.day}: ${d.count}`">
+          <div v-if="data.signups30Days.length" class="bars" aria-label="ثبت‌نام روزانه">
+            <NuxtLink v-for="d in data.signups30Days" :key="d.day" :to="exploreLink('signup', 'day', d.day)" class="bar-col" :aria-label="`${d.day}، ${nf.format(d.count)} ثبت‌نام`" :title="`${d.day}، ${nf.format(d.count)} ثبت‌نام`">
               <i :style="{ height: `${Math.max(4, (d.count / maxSignup) * 100)}%` }" />
-            </div>
+            </NuxtLink>
           </div>
           <p class="hint">بیشترین در یک روز: <strong class="tabular">{{ nf.format(maxSignup) }}</strong></p>
         </section>
@@ -29,8 +30,10 @@
           <h3 id="src-h" class="card-title">از کجا آمده‌اند</h3>
           <ul class="list">
             <li v-for="s in data.sources" :key="s.source">
-              <div class="row"><span>{{ SOURCE_LABEL[s.name] ?? s.name }}</span><span class="n tabular">{{ nf.format(s.users) }}</span></div>
-              <div class="bar"><i :style="{ width: `${(s.users / data.total) * 100}%` }" /></div>
+              <NuxtLink :to="exploreLink('sources', 'source', SOURCE_LABEL[s.name] ?? s.name)">
+                <div class="row"><span>{{ SOURCE_LABEL[s.name] ?? s.name }}</span><span class="n tabular">{{ nf.format(s.users) }}</span></div>
+                <div class="bar"><i :style="{ width: `${data.total ? (s.users / data.total) * 100 : 0}%` }" /></div>
+              </NuxtLink>
             </li>
           </ul>
         </section>
@@ -42,7 +45,7 @@
               <thead><tr><th scope="col">شناسه‌ی User</th><th scope="col">تعداد خرید</th><th scope="col">جمع (تومان)</th></tr></thead>
               <tbody>
                 <tr v-for="u in data.topSpenders" :key="u.userId">
-                  <td class="tabular" dir="ltr">#{{ u.userId }}</td>
+                  <td class="tabular" dir="ltr"><NuxtLink :to="exploreLink('buyers', 'id', String(u.userId))">#{{ u.userId }}</NuxtLink></td>
                   <td class="tabular">{{ nf.format(u.purchases) }}</td>
                   <td class="tabular">{{ nf.format(u.spent) }}</td>
                 </tr>
@@ -57,11 +60,15 @@
 
 <script setup lang="ts">
 import { SOURCE_LABEL, useBusiness, type UsersReport } from '~/composables/useBusiness'
+import { usersExample } from '~/data/business-example'
 
 definePageMeta({ title: 'User' })
 
 const nf = new Intl.NumberFormat('fa-IR')
-const { data, state, reload } = useBusiness<UsersReport>('users')
+const { data, state, reload, example } = useBusiness<UsersReport>('users', undefined, usersExample)
+const exploreLink = (source: string, field: string, value: string) => ({
+  path: '/explore', query: { source, field, value, example: example.value ? '1' : undefined },
+})
 const maxSignup = computed(() => Math.max(1, ...(data.value?.signups30Days.map((d) => d.count) ?? [1])))
 const percent = (a: number, b: number) => (b ? `${nf.format(Math.round((a / b) * 100))}٪` : '—')
 </script>
@@ -84,6 +91,9 @@ const percent = (a: number, b: number) => (b ? `${nf.format(Math.round((a / b) *
 .bars { display: flex; align-items: flex-end; gap: 4px; height: 150px; }
 .bar-col { flex: 1; height: 100%; display: flex; align-items: flex-end; }
 .bar-col i { width: 100%; border-radius: 4px 4px 2px 2px; background: var(--tint); opacity: 0.9; }
+.bar-col:hover i, .bar-col:focus-visible i { background: var(--tint-text); }
+.list a { display: block; min-height: var(--target); }
+td a { color: var(--tint-text); }
 .list { margin: 0; padding: 0; list-style: none; display: grid; gap: 14px; }
 .row { display: flex; justify-content: space-between; gap: 12px; font-size: var(--t-callout); }
 .n { font-weight: 800; color: var(--tint-text); }
