@@ -31,6 +31,8 @@ export const MENU: MenuItem[] = [
     id: 'marketing', title: 'بازاریابی', icon: Megaphone,
     children: [
       { id: 'marketing-summary', title: 'عملکرد کمپین‌ها', icon: ChartNoAxesCombined, to: '/marketing' },
+      { id: 'vendor-traffic', title: 'بازدید و لینک نمایندگی', icon: Store, to: '/analytics/vendor-traffic' },
+      { id: 'goals', title: 'هدف‌های تبدیل', icon: Filter, to: '/analytics/goals' },
       { id: 'campaigns', title: 'تارباف · ساخت لینک UTM', icon: Link2, to: '/campaigns' },
       { id: 'push', title: 'اعلان پوش', icon: Bell, to: '/growth/push' },
       { id: 'experiments', title: 'آزمایش A/B', icon: FlaskConical, to: '/growth/experiments' },
@@ -43,6 +45,8 @@ export const MENU: MenuItem[] = [
     id: 'behavior', title: 'ابزارهای رفتار', icon: Eye,
     children: [
       { id: 'funnels', title: 'قیف رفتار', icon: Filter, to: '/analytics/funnels' },
+      { id: 'activity-events', title: 'تحلیل رویدادها', icon: Activity, to: '/analytics/events' },
+      { id: 'retention', title: 'گروه ورود و بازگشت', icon: ChartNoAxesCombined, to: '/analytics/retention' },
       { id: 'friction', title: 'ریزش خرید و رزرو', icon: ChartNoAxesCombined, to: '/analytics/friction' },
       { id: 'replay', title: 'بازپخش نشست', icon: Video, to: '/analytics/sessions' },
       { id: 'heatmap', title: 'نقشهٔ کلیک و اسکرول', icon: Flame, to: '/analytics/heatmap' },

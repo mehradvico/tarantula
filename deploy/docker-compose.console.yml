@@ -1,6 +1,6 @@
 services:
   console:
-    image: tarantula-console:0.4.0
+    image: tarantula-console:0.4.1
     build:
       context: ..
       dockerfile: console/Dockerfile

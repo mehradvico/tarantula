@@ -30,3 +30,6 @@
 .workspace-button.primary { background: #d3eaff; color: #0c1826; }
 .workspace-button:disabled { opacity: .55; cursor: default; }
 .workspace-panel button:focus-visible, .workspace-panel a:focus-visible, .workspace-button:focus-visible { outline: 2px solid #65baff; outline-offset: 3px; }
+.activity-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 8px; margin: 0; }
+.activity-kpis dt { color: var(--label-2); }
+.activity-kpis dd { margin: 3px 0 0; font-size: 1.4rem; font-weight: 750; }

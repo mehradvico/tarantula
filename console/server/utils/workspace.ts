@@ -5,7 +5,8 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { H3Event } from 'h3'
 import { adminAction, localDemo } from './adminSession'
 
-type Collection = 'reports' | 'experiments' | 'experiment-versions' | 'push-deliveries' | 'growth-snapshots' | 'growth-versions'
+type Collection = 'reports' | 'experiments' | 'experiment-versions' | 'push-deliveries' | 'growth-snapshots'
+  | 'growth-versions' | 'goals' | `vendor-links:${string}`
 export interface Document<T> { id: string; revision: number; updated: string; value: T }
 type Row = Omit<Document<unknown>, 'value'> & { value: string }
 const databases = new Map<string, DatabaseSync>()

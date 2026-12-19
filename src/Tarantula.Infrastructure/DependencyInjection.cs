@@ -33,6 +33,7 @@ public static class DependencyInjection
             });
         services.AddSingleton<IEventStore, ClickHouseEventStore>();
         services.AddSingleton<IJourneyEventReader, ClickHouseJourneyEventReader>();
+        services.AddSingleton<IActivityReportReader, ClickHouseActivityReportReader>();
         services.AddSingleton<ClickHouseLiveStatsReader>();
         services.AddSingleton<ILiveStatsReader>(sp => new CachedLiveStatsReader(
             sp.GetRequiredService<ClickHouseLiveStatsReader>(), sp.GetRequiredService<TimeProvider>()));

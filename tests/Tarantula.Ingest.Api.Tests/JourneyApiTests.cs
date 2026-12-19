@@ -38,8 +38,7 @@ public sealed class JourneyApiTests(CollectApiTests.Factory factory) : IClassFix
             Event("a", "checkout_failed", "/products/12", -56),
             Event("a", "$pageview", "/cart", -55),
             Event("b", "$pageview", "/", -50),
-            Event("b", "$pageview", "/products/99", -49),
-            Event("b", "$heartbeat", "/products/99", -5),
+            Event("b", "$pageview", "/products/99", -49) with { SessionLastActivity = now.AddMinutes(-5) },
             Event("c", "$pageview", "/", -63),
             Event("d", "$pageview", "/out-of-range", -2_000),
         ];

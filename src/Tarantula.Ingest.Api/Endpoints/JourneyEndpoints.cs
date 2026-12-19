@@ -24,7 +24,28 @@ internal static class JourneyEndpoints
             .RequireCors(Program.ReadCorsPolicy).RequireRateLimiting(Program.ReadRateLimitPolicy);
         app.MapGet("/v1/growth/experiments/results", ExperimentResultsAsync)
             .RequireCors(Program.ReadCorsPolicy).RequireRateLimiting(Program.ReadRateLimitPolicy);
+        app.MapGet("/v1/behavior/events", ActivityAsync)
+            .RequireCors(Program.ReadCorsPolicy).RequireRateLimiting(Program.ReadRateLimitPolicy);
+        app.MapGet("/v1/behavior/retention", RetentionAsync)
+            .RequireCors(Program.ReadCorsPolicy).RequireRateLimiting(Program.ReadRateLimitPolicy);
+        app.MapGet("/v1/behavior/vendor-traffic", VendorTrafficAsync)
+            .RequireCors(Program.ReadCorsPolicy).RequireRateLimiting(Program.ReadRateLimitPolicy);
     }
+
+    private static Task<IResult> ActivityAsync(HttpContext http, IQueryHandler<GetActivityQuery, ActivityReport> handler,
+        ILoggerFactory logs, CancellationToken ct) => RunAsync(http, (key, _) => handler.HandleAsync(
+        new GetActivityQuery(key, Days(http), http.Request.Query["page"].FirstOrDefault(), http.Request.Query["goal"].FirstOrDefault()), ct),
+        logs, ct);
+
+    private static Task<IResult> RetentionAsync(HttpContext http, IQueryHandler<GetRetentionQuery, RetentionReport> handler,
+        ILoggerFactory logs, CancellationToken ct) => RunAsync(http, (key, _) => handler.HandleAsync(new GetRetentionQuery(key, Days(http)), ct), logs, ct);
+
+    private static int Days(HttpContext http) => !http.Request.Query.TryGetValue("days", out var value) ? 7
+        : int.TryParse(value, out var days) ? days : 0;
+
+    private static Task<IResult> VendorTrafficAsync(HttpContext http, IQueryHandler<GetVendorTrafficQuery, VendorTrafficReport> handler,
+        ILoggerFactory logs, CancellationToken ct) => RunAsync(http, (key, _) => handler.HandleAsync(
+        new GetVendorTrafficQuery(key, Days(http), http.Request.Query["vendor"].ToString()), ct), logs, ct);
 
     private static async Task<IResult> ReportAsync(
         HttpContext http, IQueryHandler<GetJourneyQuery, JourneyReport> handler, ILoggerFactory loggerFactory,
@@ -105,8 +126,13 @@ internal static class JourneyEndpoints
         catch (Exception exception) when (exception is DbException or HttpRequestException or TimeoutException
             || exception is OperationCanceledException && !cancellationToken.IsCancellationRequested)
         {
-            loggerFactory.CreateLogger("Journey").LogWarning(exception, "Journey data source unavailable");
-            return Failure(StatusCodes.Status503ServiceUnavailable, "journey_unavailable", "Journey data source unavailable.");
+            var requestId = http.TraceIdentifier;
+            http.Response.Headers["X-Tarantula-Request-Id"] = requestId;
+            loggerFactory.CreateLogger("Journey").LogWarning(exception,
+                "Analytics source unavailable for {Path}, request {RequestId}", http.Request.Path, requestId);
+            return exception is TimeoutException or OperationCanceledException
+                ? Failure(StatusCodes.Status503ServiceUnavailable, "journey_read_timeout", "Analytics query timed out.")
+                : Failure(StatusCodes.Status503ServiceUnavailable, "journey_unavailable", "Analytics data source unavailable.");
         }
     }
 

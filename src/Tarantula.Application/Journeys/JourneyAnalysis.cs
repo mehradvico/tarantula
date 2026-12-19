@@ -26,7 +26,7 @@ internal sealed partial class JourneyAnalysis(DateTimeOffset until, string? star
             _session = key;
         }
 
-        _lastActivity = row.OccurredAt;
+        _lastActivity = row.SessionLastActivity ?? row.OccurredAt;
         var name = CommerceEvents.CanonicalName(row.Name);
         if (name == "$pageview" && PagePath(row.Url) is { } page && page != _currentPage)
         {

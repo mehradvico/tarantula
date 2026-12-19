@@ -44,7 +44,7 @@ internal sealed partial class ProductSessionAnalysis(DateTimeOffset from, DateTi
         }
 
         var session = _session;
-        session.LastActivity = row.OccurredAt;
+        session.LastActivity = row.SessionLastActivity ?? row.OccurredAt;
         session.Country ??= row.Country is { Length: 2 } country && country.All(char.IsAsciiLetter) ? country.ToUpperInvariant() : null;
 
         var name = CommerceEvents.CanonicalName(row.Name);

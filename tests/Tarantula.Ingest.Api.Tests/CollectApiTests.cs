@@ -32,10 +32,47 @@ public sealed class CollectApiTests : IClassFixture<CollectApiTests.Factory>
                 services.AddSingleton<IEventStore>(Store);
                 services.AddSingleton<ILiveStatsReader>(Live);
                 services.AddSingleton<IJourneyEventReader>(Journey);
+                services.AddSingleton<IActivityReportReader>(Activity);
             });
 
         public FakeLive Live { get; } = new();
         public FakeJourney Journey { get; } = new();
+        public FakeActivity Activity { get; } = new();
+    }
+
+    public sealed class FakeActivity : IActivityReportReader
+    {
+        public string? Page { get; private set; }
+        public string? Goal { get; private set; }
+        public string? Profile { get; private set; }
+        public bool FailRead { get; set; }
+
+        public Task<ActivityReport> ReadActivityAsync(string projectId, DateOnly firstDay, DateOnly today, DateTimeOffset until,
+            string? page, string? goal, CancellationToken cancellationToken)
+        {
+            Assert.Equal("demo", projectId);
+            if (FailRead) throw new TimeoutException("Test query timed out.");
+            Page = page;
+            Goal = goal;
+            var counts = new ActivityTotals(2, 4, 6, 9, 3, 1);
+            return Task.FromResult(new ActivityReport(firstDay, today, counts, [new ActivityBucket(today, counts)], [], []));
+        }
+
+        public Task<IReadOnlyList<CohortCount>> ReadRetentionAsync(string projectId, DateOnly firstDay, DateTimeOffset until,
+            CancellationToken cancellationToken)
+        {
+            Assert.Equal("demo", projectId);
+            return Task.FromResult<IReadOnlyList<CohortCount>>(
+                [new(firstDay, 0, 4), new(firstDay, 1, 2), new(firstDay.AddDays(7), 0, 5)]);
+        }
+
+        public Task<VendorTrafficReport> ReadVendorTrafficAsync(string projectId, DateOnly firstDay, DateOnly today,
+            DateTimeOffset until, string vendor, string profile, CancellationToken cancellationToken)
+        {
+            Assert.Equal("demo", projectId);
+            Profile = profile;
+            return Task.FromResult(new VendorTrafficReport(firstDay, today, 9, 5, 7, 4, [new("link-id", 7, 4)]));
+        }
     }
 
     public sealed class FakeJourney : IJourneyEventReader

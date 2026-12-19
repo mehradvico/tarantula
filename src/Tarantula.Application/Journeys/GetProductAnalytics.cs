@@ -39,7 +39,7 @@ public sealed class GetProductAnalyticsHandler(
         var from = until.AddHours(-query.Hours);
         var analytics = new ProductSessionAnalysis(from, until, query.Hours <= 24 ? TimeSpan.FromHours(1) : TimeSpan.FromDays(1));
         var count = 0;
-        await foreach (var row in events.ReadAsync(project.Id, from, until, GetJourneyHandler.EventLimit + 1, cancellationToken))
+        await foreach (var row in events.ReadProductAsync(project.Id, from, until, GetJourneyHandler.EventLimit + 1, cancellationToken))
         {
             if (++count > GetJourneyHandler.EventLimit)
             {

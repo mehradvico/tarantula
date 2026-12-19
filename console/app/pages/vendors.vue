@@ -34,6 +34,8 @@
                   <NuxtLink :to="{ path: '/explore', query: { source: 'vendors', field: 'id', value: String(v.facts.id), kind: KIND_LABEL[v.facts.kind], example: example ? '1' : undefined } }">
                     {{ v.facts.name || `Vendor #${nf.format(v.facts.id)}` }}
                   </NuxtLink>
+                  <NuxtLink v-if="!example && eligibleVendor(v)" class="traffic-link"
+                    :to="{ path: '/analytics/vendor-traffic', query: { vendor: `${v.facts.kind}:${v.facts.id}` } }">بازدید و لینک</NuxtLink>
                 </th>
                 <td>{{ KIND_LABEL[v.facts.kind] }}</td>
                 <td>{{ v.facts.city ?? '—' }}</td>
@@ -55,6 +57,7 @@
 <script setup lang="ts">
 import { KIND_LABEL, SIGNAL_LABEL, useBusiness, type VendorRow, type VendorsReport } from '~/composables/useBusiness'
 import { vendorExample } from '~/data/business-example'
+import { eligibleVendor } from '~/utils/vendorTraffic'
 
 definePageMeta({ title: 'Vendor' })
 
@@ -86,6 +89,7 @@ th { text-align: start; color: var(--label-3); font-weight: 700; font-size: var(
 td, th[scope='row'] { padding: 12px 10px; border-top: 1px solid var(--separator-soft); vertical-align: middle; }
 .name { color: var(--label); font-weight: 700; font-size: var(--t-subhead); }
 .name a { display: inline-flex; min-height: var(--target); align-items: center; color: var(--tint-text); }
+.name .traffic-link { display: flex; width: fit-content; font-size: var(--t-caption); }
 .ok { color: var(--ok); font-weight: 700; }
 .tags { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
 .tags li { padding: 3px 10px; border-radius: var(--r-pill); font-size: var(--t-caption); font-weight: 700; }

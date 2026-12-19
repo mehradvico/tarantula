@@ -1,5 +1,5 @@
-export const APP_VERSION = '0.4.0'
-export const APP_RELEASE_DATE = '2026-12-18'
+export const APP_VERSION = '0.4.1'
+export const APP_RELEASE_DATE = '2026-12-19'
 
 export interface ChangeGroup {
   type: 'new' | 'improved' | 'fixed'
@@ -12,6 +12,8 @@ export const CHANGELOG: ChangeGroup[] = [
     type: 'new',
     title: 'قابلیت‌های جدید',
     items: [
+      'تحلیل روزانهٔ رویدادها، بازگشت گروه‌ها و هدف‌های تبدیل ذخیره‌شدنی',
+      'اندازه‌گیری بازدید نمایندگی و لینک‌های اختصاصی هر Vendor',
       'گزارش‌ساز تیم، داشبورد و خروجی CSV',
       'آزمایش A/B، تنظیمات از راه دور و پیام داخل اپ با پیش‌نویس و انتشار',
       'ساخت، زمان‌بندی و ارسال پوش از طریق سرویس پاستیل',
@@ -21,4 +23,5 @@ export const CHANGELOG: ChangeGroup[] = [
       'بازپخش نشست، نقشهٔ کلیک و اسکرول، مشاور رشد و بررسی کلیدهای پروژه',
     ],
   },
+  { type: 'improved', title: 'بهبود گزارش مسیر', items: ['تجمیع تعامل‌های تکراری هر مرحله و شمارهٔ پیگیری خطای خواندن'] },
 ]

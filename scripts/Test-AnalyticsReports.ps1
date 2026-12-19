@@ -1,6 +1,8 @@
 param(
     [uri]$BaseUrl = 'http://127.0.0.1:5080',
     [ValidateRange(1, 720)][int]$Hours = 24,
+    [ValidateSet(7, 30)][int]$Days = 7,
+    [string]$ExpectedProjectId,
     [switch]$RequireExistingData
 )
 
@@ -27,7 +29,11 @@ $checks = @(
             "$($data.total) vendor rows"
         }
     } }
-    @{ Path = '/v1/project'; Read = { param($data) if ($data.id -and $data.name) { 'project metadata ready' } } }
+    @{ Path = '/v1/project'; Read = { param($data)
+        if ($data.id -and $data.name -and (-not $ExpectedProjectId -or $data.id -ceq $ExpectedProjectId)) {
+            "project $($data.id)"
+        }
+    } }
     @{ Path = '/v1/behavior/sessions?hours=1'; Read = { param($data)
         if ($data.sessions -is [array] -and $null -ne $data.totalSessions) { "$($data.totalSessions) replayable sessions" }
     } }
@@ -49,6 +55,21 @@ $checks = @(
             "$($data.checkouts) checkout starts, $($data.booking.paymentStarts) booking payment starts"
         }
     } }
+    @{ Path = "/v1/behavior/events?days=$Days"; Read = { param($data)
+        if ($data.daily -is [array] -and $data.daily.Count -eq ($Days + 1) -and $null -ne $data.totals.events) {
+            if (-not $RequireExistingData -or $data.totals.events -gt 0) { "$($data.totals.events) activity events" }
+        }
+    } }
+    @{ Path = "/v1/behavior/events?days=$Days&goal=booking_paid"; Read = { param($data)
+        if ($null -ne $data.totals.goalSessions -and $data.totals.goalSessions -le $data.totals.sessions) {
+            "$($data.totals.goalSessions) sessions reached booking_paid"
+        }
+    } }
+    @{ Path = "/v1/behavior/retention?days=$Days"; Read = { param($data)
+        if ($data.cohorts -is [array] -and $data.cohorts.Count -eq ($Days + 1) -and $data.offsets[0] -eq 0) {
+            "$($data.cohorts.Count) cohort days"
+        }
+    } }
 )
 
 $failed = $false
@@ -56,10 +77,15 @@ try {
     foreach ($check in $checks) {
         $status = '-'
         $result = 'request_failed'
+        $requestId = ''
         try {
             $response = $client.GetAsync($check.Path).GetAwaiter().GetResult()
             try {
                 $status = [int]$response.StatusCode
+                if ($response.Headers.Contains('X-Tarantula-Request-Id')) {
+                    $candidate = $response.Headers.GetValues('X-Tarantula-Request-Id') | Select-Object -First 1
+                    if ($candidate -cmatch '^[A-Za-z0-9:-]{1,80}$') { $requestId = $candidate }
+                }
                 if ($response.Content.Headers.ContentType.MediaType -ne 'application/json') {
                     $result = 'expected_json'
                     $failed = $true
@@ -75,7 +101,7 @@ try {
                 }
             } finally { $response.Dispose() }
         } catch { $failed = $true }
-        [pscustomobject]@{ Endpoint = $check.Path; Http = $status; Result = $result }
+        [pscustomobject]@{ Endpoint = $check.Path; Http = $status; Result = $result; RequestId = $requestId }
     }
 } finally { $client.Dispose() }
 

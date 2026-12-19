@@ -127,6 +127,7 @@
 <script setup lang="ts">
 import { CalendarDays, ChevronLeft, Database, MousePointer2, TriangleAlert } from 'lucide-vue-next'
 import { journeyExample } from '~/data/journey-example'
+import { behaviorError } from '~/utils/behavior'
 import { journeyErrorLabel, journeyInteractionLabel, journeyPageLabel, type JourneyReport, type JourneyStep } from '~/utils/journey'
 
 definePageMeta({ title: 'مسیر کاربران', alias: '/analytics/paths' })
@@ -208,7 +209,7 @@ async function load() {
     error.value = code === 'journey_event_limit'
       ? 'تعداد رویدادهای این بازه از سقف گزارش بیشتر است.' + (hours.value > 1 ? ' بازهٔ کوتاه‌تری انتخاب کن.' : '')
       : code === 'invalid_start_page' ? 'مسیر صفحه باید با / شروع شود و فقط مسیر را داشته باشد.'
-        : 'دسترسی به API تحلیل یا ClickHouse برقرار نشد.'
+        : behaviorError(failure)
   } finally {
     if (!request.signal.aborted) loading.value = false
   }

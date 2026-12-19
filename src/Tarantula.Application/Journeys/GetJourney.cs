@@ -42,7 +42,7 @@ public sealed class GetJourneyHandler(
         var from = until.AddHours(-query.Hours);
         var analysis = new JourneyAnalysis(until, query.StartPage);
         var count = 0;
-        await foreach (var row in events.ReadAsync(project.Id, from, until, EventLimit + 1, cancellationToken))
+        await foreach (var row in events.ReadFlowAsync(project.Id, from, until, EventLimit + 1, cancellationToken))
         {
             if (++count > EventLimit)
             {

@@ -27,12 +27,16 @@ export function behaviorEventLabel(name: string) {
 }
 
 export function behaviorError(error: unknown) {
-  const response = error as { statusCode?: number; statusMessage?: string; data?: { statusMessage?: string } }
+  const response = error as { statusCode?: number; statusMessage?: string; data?: { statusMessage?: string; data?: { requestId?: string } } }
   const code = response?.data?.statusMessage ?? response?.statusMessage
+  const requestId = response?.data?.data?.requestId
+  const reference = requestId ? ` شمارهٔ پیگیری ${requestId}` : ''
   if (code === 'journey_event_limit') return 'حجم رویدادها از سقف گزارش بیشتر است. بازهٔ کوتاه‌تر را انتخاب کن.'
   if (code === 'api_invalid_response') return 'آدرس API به سرویس گزارش‌گیری تارانتولا نمی‌رسد.'
   if (code === 'invalid_funnel') return 'تعداد مراحل یا بازهٔ زمانی قیف معتبر نیست.'
+  if (code === 'invalid_activity_filters' || code === 'invalid_retention_days') return 'بازه، صفحه یا رویداد هدف معتبر نیست.'
+  if (code === 'journey_read_timeout') return 'خواندن رویدادها در مهلت مقرر کامل نشد.' + reference
   if (response?.statusCode === 404) return 'نسخهٔ API متصل هنوز این گزارش را ارائه نمی‌کند.'
   if (response?.statusCode === 401 || response?.statusCode === 403) return 'دسترسی خواندن تأیید نشد.'
-  return 'خواندن گزارش انجام نشد. سلامت اتصال API و ClickHouse را بررسی کن.'
+  return 'خواندن گزارش انجام نشد. سلامت اتصال API و ClickHouse را بررسی کن.' + reference
 }

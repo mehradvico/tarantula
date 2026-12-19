@@ -23,6 +23,9 @@ public static class DependencyInjection
         services.AddScoped<IQueryHandler<GetFunnelQuery, FunnelReport>, GetFunnelHandler>();
         services.AddScoped<IQueryHandler<GetProductAnalyticsQuery, ProductAnalytics>, GetProductAnalyticsHandler>();
         services.AddScoped<IQueryHandler<GetExperimentResultsQuery, ExperimentResults>, GetExperimentResultsHandler>();
+        services.AddScoped<IQueryHandler<GetActivityQuery, ActivityReport>, GetActivityHandler>();
+        services.AddScoped<IQueryHandler<GetRetentionQuery, RetentionReport>, GetRetentionHandler>();
+        services.AddScoped<IQueryHandler<GetVendorTrafficQuery, VendorTrafficReport>, GetVendorTrafficHandler>();
         services.AddScoped<IQueryHandler<GetBusinessOverviewQuery, BusinessOverview>, GetBusinessOverviewHandler>();
         services.AddScoped<IQueryHandler<GetSalesReportQuery, SalesReport>, GetSalesReportHandler>();
         services.AddScoped<IQueryHandler<GetBusinessConnectionQuery, BusinessConnectionStatus>, GetBusinessConnectionHandler>();
